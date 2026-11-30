@@ -1,1 +1,126 @@
-# Pettis
+# Pettis: All-in-One Pet Care Platform
+
+CSE471 System Analysis and Design | Group 4 | Lab Section 12 | Fall 2026
+
+| ID | Name | Module 1 feature |
+|----|------|------------------|
+| 23301581 | H.M. Junaid Rahman | Smart Pet ID with Scan Alerts |
+| 23201371 | Moinuddin Zarif | Vaccination Tracking and Reminders |
+| 23201388 | Anik Paul | Digital Health Records |
+| 23201381 | Pronoy Paul | Multilingual Educational Resources |
+| 23201619 | Mashia Khandokar Moune | AI Pet Assistant |
+
+## Tech stack
+
+- **Frontend:** Next.js 14 (JavaScript, App Router) + Tailwind CSS
+- **Backend:** Java 17 + Spring Boot 3 (REST API, Spring Security + JWT)
+- **Database:** PostgreSQL via Spring Data JPA / Hibernate
+- **External APIs:** Cloudinary (photos), ntfy.sh (scan alerts), more added per stage
+
+## Project structure
+
+```
+pettis/
+├── backend/            Spring Boot REST API
+│   ├── pom.xml
+│   ├── .env.example    copy to backend/.env
+│   └── src/main/java/com/pettis/
+│       ├── config/       security, CORS, typed settings
+│       ├── security/     JWT service + filter
+│       ├── model/        JPA entities
+│       ├── repository/   Spring Data repositories
+│       ├── dto/          request/response records
+│       ├── service/      business logic + external API clients
+│       ├── controller/   REST endpoints
+│       └── exception/    JSON error handling
+├── frontend/           Next.js app
+│   └── src/
+│       ├── app/          pages (login, register, dashboard, public pet page)
+│       ├── components/   shared UI
+│       └── lib/          API client, auth context
+└── docker-compose.yml  local PostgreSQL
+```
+
+## Getting started
+
+### 1. Prerequisites
+
+Java 17+, Maven 3.9+, Node 18+ and PostgreSQL 14+ (or Docker).
+
+### 2. Database
+
+Easiest with Docker:
+
+```bash
+docker compose up -d
+```
+
+Or create it by hand: `createdb -U postgres pettis`. Tables are created automatically on first start (`ddl-auto=update`).
+
+### 3. Backend
+
+```bash
+cd backend
+cp .env.example .env        # then edit values (Windows: copy .env.example .env)
+mvn spring-boot:run
+```
+
+API runs on http://localhost:8080. Run the unit tests with `mvn test`.
+
+### 4. Frontend
+
+```bash
+cd frontend
+cp .env.local.example .env.local
+npm install
+npm run dev
+```
+
+App runs on http://localhost:3000. Register an account, then log in.
+
+## External API configuration
+
+Every key is optional. The app never crashes if one is missing.
+
+| Service | Variables (backend/.env) | If left empty |
+|---------|--------------------------|----------------|
+| Cloudinary | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Photos are saved to `backend/uploads/` and served locally |
+| ntfy.sh | `NTFY_ENABLED`, `NTFY_BASE_URL` | Needs no key. Set `NTFY_ENABLED=false` to turn alerts off; scans are still logged |
+
+### Scan alerts with ntfy (no signup)
+
+Each user gets a private random topic at registration (shown on the dashboard).
+1. Install the free **ntfy** app (Android/iOS) or open `https://ntfy.sh/<your-topic>` in a browser tab.
+2. Subscribe to your topic.
+3. Press **Send test alert** on the dashboard, then scan a pet QR code.
+
+### Testing the QR code on a phone
+
+The QR encodes `FRONTEND_URL/pet/<tagCode>`. For a real phone scan, put your laptop's LAN IP in `backend/.env`
+(`FRONTEND_URL=http://192.168.x.x:3000`, `BACKEND_URL=http://192.168.x.x:8080`), set the same IP in
+`frontend/.env.local` (`NEXT_PUBLIC_API_URL`), and restart both servers. Phone and laptop must be on the same Wi-Fi.
+The "Share my location" button needs HTTPS on most phones, so use a tunnel such as ngrok if you want to demo that part.
+
+## REST API (Stage 1)
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/auth/register` | public | Create account, returns JWT |
+| POST | `/api/auth/login` | public | Log in, returns JWT |
+| GET | `/api/auth/me` | JWT | Current user |
+| GET/POST | `/api/pets` | JWT | List / create pets |
+| GET/PUT/DELETE | `/api/pets/{id}` | JWT | Read / update / delete a pet |
+| POST | `/api/pets/photo` | JWT | Upload photo (Cloudinary) |
+| GET | `/api/alerts` | JWT | Recent scan alerts |
+| PATCH | `/api/alerts/{id}/status` | JWT | Mark NEW / SEEN / RESOLVED |
+| GET | `/api/dashboard/summary` | JWT | Dashboard counters |
+| POST | `/api/notifications/test` | JWT | Send a test ntfy alert |
+| GET | `/api/public/pets/{tagCode}` | public | Finder page data (no alert) |
+| POST | `/api/public/pets/{tagCode}/scan` | public | Record scan + alert owner |
+| POST | `/api/public/pets/{tagCode}/location` | public | Finder shares location |
+| GET | `/api/public/pets/{tagCode}/qr` | public | QR code PNG |
+
+## Git workflow
+
+Each member builds their feature on a branch named `feature/<n>-<name>`, opens a pull request into `main`, and merges
+it before the next member starts. See the stage guides in the team chat.

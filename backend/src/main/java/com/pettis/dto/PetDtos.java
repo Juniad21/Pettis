@@ -1,0 +1,39 @@
+package com.pettis.dto;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+
+public final class PetDtos {
+    private PetDtos() {}
+
+    public record PetRequest(
+            @NotBlank(message = "Pet name is required") @Size(max = 60) String name,
+            @NotBlank(message = "Species is required") @Size(max = 40) String species,
+            @Size(max = 60) String breed,
+            @NotNull(message = "Age is required") @Min(value = 0, message = "Age cannot be negative")
+                    @Max(value = 40, message = "Age looks too high") Integer ageYears,
+            @Size(max = 600) String photoUrl,
+            @NotBlank(message = "Owner name is required") @Size(max = 100) String ownerName,
+            @NotBlank(message = "Owner phone is required") @Size(min = 5, max = 30, message = "Enter a valid phone number")
+                    String ownerPhone,
+            @Size(max = 1000) String careNotes,
+            Boolean alertsEnabled) {}
+
+    public record PetResponse(
+            Long id, String name, String species, String breed, Integer ageYears, String photoUrl,
+            String ownerName, String ownerPhone, String careNotes, boolean alertsEnabled,
+            String tagCode, String publicUrl, String qrUrl, long scanCount, Instant lastScanAt,
+            Instant createdAt) {}
+
+    /** What a finder sees after scanning. Contains no account data (no email, no ntfy topic). */
+    public record PublicPetResponse(
+            String name, String species, String breed, Integer ageYears, String photoUrl,
+            String tagCode, String ownerName, String ownerPhone, String careNotes,
+            boolean alertsEnabled) {}
+
+    public record PhotoResponse(String url) {}
+}
