@@ -1,0 +1,42 @@
+package com.pettis.controller;
+
+import com.pettis.dto.AlertDtos.*;
+import com.pettis.model.User;
+import com.pettis.service.ScanService;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api")
+public class AlertController {
+
+    private final ScanService scans;
+
+    public AlertController(ScanService scans) {
+        this.scans = scans;
+    }
+
+    @GetMapping("/alerts")
+    public List<AlertResponse> recent(@AuthenticationPrincipal User user,
+                                      @RequestParam(defaultValue = "10") int limit) {
+        return scans.recent(user, limit);
+    }
+
+    @PatchMapping("/alerts/{id}/status")
+    public AlertResponse updateStatus(@AuthenticationPrincipal User user, @PathVariable Long id,
+                                      @Valid @RequestBody StatusRequest req) {
+        return scans.updateStatus(user, id, req.status());
+    }
+
+    @GetMapping("/dashboard/summary")
+    public DashboardSummary summary(@AuthenticationPrincipal User user) {
+        return scans.summary(user);
+    }
+
+    @PostMapping("/notifications/test")
+    public TestNotificationResponse testNotification(@AuthenticationPrincipal User user) {
+        return scans.sendTest(user);
+    }
+}
