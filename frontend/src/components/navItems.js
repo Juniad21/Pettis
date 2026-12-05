@@ -6,6 +6,7 @@ const navItems = [
   { href: '/assistant', label: 'AI Assistant' },
   { href: '/education', label: 'Education Hub' },
   { href: '/lost-found', label: 'Lost & Found' },
+  { href: '/nearby', label: 'Nearby Services' },
 ];
 
 export default navItems;
