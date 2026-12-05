@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { API_URL } from '@/lib/api';
 import { ageLabel, timeAgo } from '@/lib/format';
 import PetAvatar from '@/components/PetAvatar';
+import LostFoundPetStatus from '@/components/lostfound/LostFoundPetStatus';
 
 export default function PetCard({ pet, onDelete }) {
   const qrSrc = `${API_URL}/api/public/pets/${pet.tagCode}/qr`;
@@ -22,6 +23,7 @@ export default function PetCard({ pet, onDelete }) {
               ) : (
                 <span className="badge bg-slate-100 text-slate-500">Alerts off</span>
               )}
+              <LostFoundPetStatus petId={pet.id} />
             </div>
             <p className="text-sm text-slate-500">{subtitle}</p>
 
