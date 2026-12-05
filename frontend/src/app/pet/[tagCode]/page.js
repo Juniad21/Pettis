@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { ageLabel, formatDateTime } from '@/lib/format';
 import PetAvatar from '@/components/PetAvatar';
 import Spinner from '@/components/Spinner';
+import LostFoundScanBanner from '@/components/lostfound/LostFoundScanBanner';
 
 /**
  * PUBLIC page - opened when anyone scans the pet's QR code. No login needed.
@@ -116,6 +117,8 @@ function PublicPetContent() {
           <span className="text-sm font-extrabold text-brand-900">🐾 Pettis</span>
           <span className="badge bg-brand-100 text-brand-800">Smart Pet ID</span>
         </div>
+
+        <LostFoundScanBanner tagCode={pet.tagCode} petName={pet.name} ownerPhone={pet.ownerPhone} preview={preview} />
 
         <section className="rounded-3xl bg-brand-100/70 p-6 text-center">
           <div className="flex justify-center">
