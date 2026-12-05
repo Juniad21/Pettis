@@ -67,6 +67,13 @@ public class HealthRecord {
     /** Not before recordDate. */
     private LocalDate followUpDate;
 
+    /**
+     * True once the owner marked the follow-up as done. Nullable so ddl-auto=update can add the column to
+     * existing rows; null counts as false (see isFollowUpDoneFlag).
+     */
+    @Column
+    private Boolean followUpDone = false;
+
     @Column(length = 600)
     private String attachmentUrl;
 
@@ -85,5 +92,10 @@ public class HealthRecord {
     @PreUpdate
     void onUpdate() {
         updatedAt = Instant.now();
+    }
+
+    /** followUpDone with null (rows created before the column existed) treated as false. */
+    public boolean isFollowUpDoneFlag() {
+        return Boolean.TRUE.equals(followUpDone);
     }
 }

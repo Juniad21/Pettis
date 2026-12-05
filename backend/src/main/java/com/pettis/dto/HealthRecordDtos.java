@@ -30,18 +30,26 @@ public final class HealthRecordDtos {
             LocalDate followUpDate,
             @Size(max = 600, message = "Attachment link is too long") String attachmentUrl) {}
 
-    /** daysUntilFollowUp is null without a follow-up date and negative when it has passed. */
+    /**
+     * daysUntilFollowUp is null without a follow-up date and negative when it has passed.
+     * followUpDone is never null (a missing value in the database counts as false).
+     */
     public record HealthRecordResponse(
             Long id, Long petId, String petName, String petPhotoUrl, RecordType type, String title,
             LocalDate recordDate, String details, Severity severity, String vetName, String clinicName,
             String diagnosis, String treatment, String medication, LocalDate followUpDate,
-            Long daysUntilFollowUp, String attachmentUrl, Instant createdAt, Instant updatedAt) {}
+            Long daysUntilFollowUp, boolean followUpDone, String attachmentUrl, Instant createdAt,
+            Instant updatedAt) {}
+
+    /** Body of PATCH /api/health-records/{id}/follow-up-done. */
+    public record FollowUpDoneRequest(@NotNull(message = "done is required") Boolean done) {}
 
     public record AllergyItem(Long id, Long petId, String petName, String title, Severity severity) {}
 
     /**
      * petId is null for the all-pets summary. countsByType always has all four types.
-     * lastVetVisit is the newest VET_VISIT recordDate; nextFollowUp is the earliest followUpDate today or later.
+     * lastVetVisit is the newest VET_VISIT recordDate; nextFollowUp is the earliest followUpDate today or later
+     * that is not marked done.
      */
     public record HealthSummaryResponse(
             Long petId, List<AllergyItem> allergies, Map<RecordType, Long> countsByType, long totalRecords,

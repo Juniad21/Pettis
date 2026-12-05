@@ -97,6 +97,17 @@ public class HealthRecordService {
         records.delete(find(owner, id));
     }
 
+    /** Marks the follow-up as done (or not done again). 404 if not yours, 400 if there is no follow-up date. */
+    @Transactional
+    public HealthRecordResponse setFollowUpDone(User owner, Long id, boolean done) {
+        HealthRecord r = find(owner, id);
+        if (r.getFollowUpDate() == null) {
+            throw ApiException.badRequest("This record has no follow-up date to mark as done");
+        }
+        r.setFollowUpDone(done);
+        return toResponse(records.saveAndFlush(r), today());
+    }
+
     @Transactional(readOnly = true)
     public HealthSummaryResponse summary(User owner, Long petId) {
         List<HealthRecord> found;
@@ -164,8 +175,8 @@ public class HealthRecordService {
         return new HealthRecordResponse(r.getId(), pet.getId(), pet.getName(), pet.getPhotoUrl(), r.getType(),
                 r.getTitle(), r.getRecordDate(), r.getDetails(), r.getSeverity(), r.getVetName(),
                 r.getClinicName(), r.getDiagnosis(), r.getTreatment(), r.getMedication(), followUp,
-                followUp == null ? null : ChronoUnit.DAYS.between(today, followUp), r.getAttachmentUrl(),
-                r.getCreatedAt(), r.getUpdatedAt());
+                followUp == null ? null : ChronoUnit.DAYS.between(today, followUp), r.isFollowUpDoneFlag(),
+                r.getAttachmentUrl(), r.getCreatedAt(), r.getUpdatedAt());
     }
 
     private void apply(HealthRecord r, Pet pet, HealthRecordRequest req) {
@@ -184,6 +195,10 @@ public class HealthRecordService {
         r.setDiagnosis(blankToNull(req.diagnosis()));
         r.setTreatment(blankToNull(req.treatment()));
         r.setMedication(blankToNull(req.medication()));
+        // A new or removed follow-up date is a different follow-up, so it starts as not done
+        if (!Objects.equals(r.getFollowUpDate(), req.followUpDate())) {
+            r.setFollowUpDone(false);
+        }
         r.setFollowUpDate(req.followUpDate());
         r.setAttachmentUrl(blankToNull(req.attachmentUrl()));
     }
@@ -209,7 +224,10 @@ public class HealthRecordService {
         return problems;
     }
 
-    /** Allergies (most severe first), counts per type, latest vet visit and next follow-up from today on. */
+    /**
+     * Allergies (most severe first), counts per type, latest vet visit and the next follow-up from today on
+     * (follow-ups marked done are skipped).
+     */
     public static HealthSummaryResponse summarize(Long petId, List<HealthRecord> list, LocalDate today) {
         Map<RecordType, Long> counts = new EnumMap<>(RecordType.class);
         Arrays.stream(RecordType.values()).forEach(t -> counts.put(t, 0L));
@@ -223,7 +241,8 @@ public class HealthRecordService {
                 lastVetVisit = r.getRecordDate();
             }
             LocalDate f = r.getFollowUpDate();
-            if (f != null && !f.isBefore(today) && (nextFollowUp == null || f.isBefore(nextFollowUp))) {
+            if (f != null && !r.isFollowUpDoneFlag() && !f.isBefore(today)
+                    && (nextFollowUp == null || f.isBefore(nextFollowUp))) {
                 nextFollowUp = f;
             }
         }

@@ -194,6 +194,8 @@ export default function HealthRecordForm({ initial, defaultPetId, defaultType, o
     petName: pet?.name || 'Your pet',
     petPhotoUrl: pet?.photoUrl,
     daysUntilFollowUp: form.followUpDate ? daysFromToday(form.followUpDate) : null,
+    // Same rule as the backend: changing the follow-up date makes it a new, not-done follow-up
+    followUpDone: Boolean(initial?.followUpDone) && form.followUpDate === initial?.followUpDate,
   };
 
   return (

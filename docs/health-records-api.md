@@ -28,6 +28,7 @@ Digital pet health records: medical history, allergies, treatments and veterinar
   "medication": null,
   "followUpDate": "2027-03-15",
   "daysUntilFollowUp": 101,
+  "followUpDone": false,
   "attachmentUrl": "http://localhost:8080/uploads/3f2c...e1.pdf",
   "createdAt": "2026-12-04T08:15:30.120Z",
   "updatedAt": "2026-12-04T08:15:30.120Z"
@@ -39,6 +40,7 @@ Digital pet health records: medical history, allergies, treatments and veterinar
 | `type` | `MEDICAL_HISTORY`, `ALLERGY`, `TREATMENT` or `VET_VISIT`. |
 | `severity` | `MILD`, `MODERATE` or `SEVERE`. Required for `ALLERGY`, optional (usually `null`) for the other types. |
 | `daysUntilFollowUp` | Whole days from today to `followUpDate`. `null` without a follow-up, negative when it has passed. |
+| `followUpDone` | `true` once the follow-up was marked done (see `PATCH .../follow-up-done`). Never `null`: rows from before this field existed read as `false`. Changing `followUpDate` in a PUT resets it to `false`. |
 | `attachmentUrl` | Ends in `.pdf` for PDFs; anything else is an image. |
 
 ## Endpoints
@@ -72,7 +74,7 @@ The summary card. `petId` is optional; without it the summary covers all of the 
 | `allergies` | Every `ALLERGY` record, most severe first, then by title. |
 | `countsByType` | Always has all four types (0 when there are none). |
 | `lastVetVisit` | The newest `recordDate` of a `VET_VISIT` record. `null` if there is none. |
-| `nextFollowUp` | The earliest `followUpDate` that is today or later, across all types. Past follow-ups are ignored. `null` if none. |
+| `nextFollowUp` | The earliest `followUpDate` that is today or later and not marked done, across all types. Past and done follow-ups are ignored. `null` if none. |
 
 An empty pet returns `allergies: []`, all counts 0, `totalRecords: 0` and both dates `null`.
 
@@ -126,6 +128,27 @@ Example error:
 ### `PUT /api/health-records/{id}`
 Same body and rules as POST. Response `200`: `HealthRecordResponse`. `404` if the record is not yours, or if `petId` names someone else's pet. Send the existing `attachmentUrl` back to keep the attachment; send `null` to remove it.
 
+### `PATCH /api/health-records/{id}/follow-up-done`
+Marks the record's follow-up as done, or not done again ("Undo"). Body:
+
+```json
+{ "done": true }
+```
+
+Response `200`: the updated `HealthRecordResponse` (with `followUpDone` set).
+
+| Status | When |
+| --- | --- |
+| `400` `{"message":"This record has no follow-up date to mark as done"}` | The record has no `followUpDate`. |
+| `400` `{"message":"done is required","fieldErrors":{"done":"done is required"}}` | `done` is missing or `null`. |
+| `404` `{"message":"Health record not found"}` | Not found, or another user's record. |
+
+```
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"done":true}' http://localhost:8080/api/health-records/21/follow-up-done
+```
+
+On the Health Records page, each record with a follow-up date has a "Mark follow-up done" button (it becomes "Undo"). A done follow-up shows a green "Follow-up done" badge; a past follow-up that is not done shows a red "Overdue follow-up" badge.
+
 ### `DELETE /api/health-records/{id}`
 Response `204`, no body. `404` if not yours. Deleting a record never deletes the pet. Deleting a **pet** deletes all its health records (database `ON DELETE CASCADE`, see below).
 
@@ -166,6 +189,7 @@ The table is created by Hibernate (`spring.jpa.hibernate.ddl-auto=update`) from 
 | `treatment` | `varchar(500)` | yes | |
 | `medication` | `varchar(300)` | yes | |
 | `follow_up_date` | `date` | yes | |
+| `follow_up_done` | `boolean` | yes | Added by `ddl-auto=update` on the next backend start. `NULL` (existing rows) means not done. |
 | `attachment_url` | `varchar(600)` | yes | |
 | `created_at` | `timestamptz` | no | Set on insert. |
 | `updated_at` | `timestamptz` | no | Set on insert and on every update. |

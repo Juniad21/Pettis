@@ -17,12 +17,33 @@ const DETAIL_FIELDS = [
 /**
  * One entry of the health timeline. `preview` hides the actions (used by the form's live preview).
  * `onDeleted(id)` is called after a confirmed delete succeeded.
+ * `onChanged(record)` is called with the updated record after the follow-up was marked done or undone.
  */
-export default function HealthRecordCard({ record, onDeleted, preview = false }) {
+export default function HealthRecordCard({ record, onDeleted, onChanged, preview = false }) {
   const [deleting, setDeleting] = useState(false);
+  const [toggling, setToggling] = useState(false);
   const [error, setError] = useState('');
   const meta = TYPE_META[record.type] || TYPE_META.MEDICAL_HISTORY;
   const details = DETAIL_FIELDS.filter(([key]) => record[key]);
+  const followUpDone = Boolean(record.followUpDone);
+  const followUpOverdue =
+    !followUpDone && record.daysUntilFollowUp !== null && record.daysUntilFollowUp !== undefined && record.daysUntilFollowUp < 0;
+
+  async function toggleFollowUpDone() {
+    setToggling(true);
+    setError('');
+    try {
+      const updated = await api(`/api/health-records/${record.id}/follow-up-done`, {
+        method: 'PATCH',
+        body: { done: !followUpDone },
+      });
+      onChanged?.(updated);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setToggling(false);
+    }
+  }
 
   async function handleDelete() {
     if (!window.confirm(`Delete "${record.title}" from ${record.petName}'s health records? This cannot be undone.`)) {
@@ -102,16 +123,31 @@ export default function HealthRecordCard({ record, onDeleted, preview = false })
           {record.followUpDate && (
             <span
               className={`badge ${
-                record.daysUntilFollowUp !== null && record.daysUntilFollowUp < 0
-                  ? 'bg-slate-100 text-slate-500'
-                  : 'bg-sun-50 text-sun-600'
+                followUpDone || followUpOverdue ? 'bg-slate-100 text-slate-500' : 'bg-sun-50 text-sun-600'
               }`}
             >
               📅 Follow-up {formatDate(record.followUpDate)}
             </span>
           )}
-          {record.followUpDate && record.daysUntilFollowUp !== null && record.daysUntilFollowUp !== undefined && (
-            <span className="text-slate-500">{followUpLabel(record.daysUntilFollowUp)}</span>
+          {record.followUpDate && followUpDone && <span className="badge bg-brand-50 text-brand-700">✓ Follow-up done</span>}
+          {record.followUpDate && followUpOverdue && <span className="badge bg-red-50 text-red-700">Overdue follow-up</span>}
+          {record.followUpDate &&
+            !followUpDone &&
+            !followUpOverdue &&
+            record.daysUntilFollowUp !== null &&
+            record.daysUntilFollowUp !== undefined && (
+              <span className="text-slate-500">{followUpLabel(record.daysUntilFollowUp)}</span>
+            )}
+          {record.followUpDate && !preview && (
+            <button
+              type="button"
+              onClick={toggleFollowUpDone}
+              disabled={toggling || deleting}
+              aria-pressed={followUpDone}
+              className={`btn-outline !px-2.5 !py-1 text-xs ${followUpDone ? '' : '!border-brand-200 !text-brand-700 hover:!bg-brand-50'}`}
+            >
+              {toggling ? 'Saving...' : followUpDone ? 'Undo' : 'Mark follow-up done'}
+            </button>
           )}
           {record.attachmentUrl && (
             <a

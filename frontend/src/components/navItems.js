@@ -3,6 +3,8 @@ const navItems = [
   { href: '/dashboard', label: 'Pet ID' },
   { href: '/vaccinations', label: 'Vaccinations' },
   { href: '/health-records', label: 'Health Records' },
+  { href: '/assistant', label: 'AI Assistant' },
+  { href: '/education', label: 'Education Hub' },
 ];
 
 export default navItems;

@@ -66,6 +66,13 @@ public class HealthRecordController {
         healthRecords.delete(user, id);
     }
 
+    /** Body {"done": true|false}. Returns the updated record. */
+    @PatchMapping("/{id}/follow-up-done")
+    public HealthRecordResponse setFollowUpDone(@AuthenticationPrincipal User user, @PathVariable Long id,
+                                                @Valid @RequestBody FollowUpDoneRequest req) {
+        return healthRecords.setFollowUpDone(user, id, req.done());
+    }
+
     /** Uploads a PDF, JPG or PNG (max 5 MB) and returns its URL. Put it in attachmentUrl when saving. */
     @PostMapping(value = "/attachment", consumes = "multipart/form-data")
     public PhotoResponse uploadAttachment(@RequestParam("file") MultipartFile file) {
