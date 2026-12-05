@@ -5,6 +5,7 @@ const navItems = [
   { href: '/health-records', label: 'Health Records' },
   { href: '/assistant', label: 'AI Assistant' },
   { href: '/education', label: 'Education Hub' },
+  { href: '/lost-found', label: 'Lost & Found' },
 ];
 
 export default navItems;
