@@ -34,6 +34,7 @@ export default function HealthRecordsPage() {
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [summaryKey, setSummaryKey] = useState(0);
 
   // Pets do not depend on the filters, so load them once
   useEffect(() => {
@@ -77,9 +78,15 @@ export default function HealthRecordsPage() {
     return () => {
       cancelled = true;
     };
-  }, [petId, reloadKey]);
+  }, [petId, reloadKey, summaryKey]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  // Follow-up marked done/undone: swap in the updated record and refresh only the summary (next follow-up)
+  const handleChanged = useCallback((updated) => {
+    setRecords((list) => list.map((r) => (r.id === updated.id ? updated : r)));
+    setSummaryKey((k) => k + 1);
+  }, []);
 
   const handleDeleted = useCallback(
     (id) => {
@@ -220,7 +227,7 @@ export default function HealthRecordsPage() {
                             TYPE_META[r.type]?.dot || 'bg-brand-600'
                           }`}
                         />
-                        <HealthRecordCard record={r} onDeleted={handleDeleted} />
+                        <HealthRecordCard record={r} onDeleted={handleDeleted} onChanged={handleChanged} />
                       </li>
                     ))}
                   </ol>

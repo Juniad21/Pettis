@@ -334,6 +334,86 @@ class HealthRecordUnitTests {
         assertTrue(f.saved.isEmpty());
     }
 
+    // ---------- follow-up done ----------
+
+    @Test
+    void followUpDoneCanBeToggledOnAndOff() {
+        Fixture f = new Fixture();
+        f.aliceRecord.setFollowUpDate(f.service.today().plusDays(5));
+
+        HealthRecordResponse on = f.service.setFollowUpDone(f.alice, f.aliceRecord.getId(), true);
+        assertTrue(on.followUpDone());
+        assertEquals(Boolean.TRUE, f.aliceRecord.getFollowUpDone());
+
+        HealthRecordResponse off = f.service.setFollowUpDone(f.alice, f.aliceRecord.getId(), false);
+        assertFalse(off.followUpDone());
+        assertEquals(Boolean.FALSE, f.aliceRecord.getFollowUpDone());
+        assertEquals(2, f.saved.size());
+    }
+
+    @Test
+    void followUpDoneOnAnotherUsersRecordIsNotFound() {
+        Fixture f = new Fixture();
+        f.aliceRecord.setFollowUpDate(f.service.today().plusDays(5));
+        assertNotFound(() -> f.service.setFollowUpDone(f.bob, f.aliceRecord.getId(), true));
+        assertTrue(f.saved.isEmpty());
+        assertFalse(f.aliceRecord.isFollowUpDoneFlag());
+    }
+
+    @Test
+    void followUpDoneWithoutFollowUpDateIsBadRequest() {
+        Fixture f = new Fixture(); // aliceRecord has no follow-up date
+        ApiException ex = assertThrows(ApiException.class,
+                () -> f.service.setFollowUpDone(f.alice, f.aliceRecord.getId(), true));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        assertEquals("This record has no follow-up date to mark as done", ex.getMessage());
+        assertTrue(f.saved.isEmpty());
+    }
+
+    @Test
+    void nullFollowUpDoneFromOldRowsCountsAsFalse() {
+        Fixture f = new Fixture();
+        f.aliceRecord.setFollowUpDone(null);
+        assertFalse(f.aliceRecord.isFollowUpDoneFlag());
+        assertFalse(f.service.get(f.alice, f.aliceRecord.getId()).followUpDone());
+        assertFalse(new HealthRecord().isFollowUpDoneFlag(), "new records start as not done");
+    }
+
+    @Test
+    void summaryIgnoresFollowUpsMarkedDone() {
+        Pet pet = pet(1L, owner(1L));
+        HealthRecord doneSoon = record(pet, 1L, RecordType.VET_VISIT, "A", TODAY.minusDays(10), null, TODAY.plusDays(2));
+        doneSoon.setFollowUpDone(true);
+        HealthRecord openLater = record(pet, 2L, RecordType.TREATMENT, "B", TODAY.minusDays(5), null, TODAY.plusDays(9));
+        HealthRecord oldRowNull = record(pet, 3L, RecordType.VET_VISIT, "C", TODAY.minusDays(20), null, TODAY.plusDays(20));
+        oldRowNull.setFollowUpDone(null); // a row from before the column existed
+
+        assertEquals(TODAY.plusDays(9),
+                HealthRecordService.summarize(1L, List.of(doneSoon, openLater, oldRowNull), TODAY).nextFollowUp());
+
+        openLater.setFollowUpDone(true);
+        oldRowNull.setFollowUpDone(true);
+        assertNull(HealthRecordService.summarize(1L, List.of(doneSoon, openLater, oldRowNull), TODAY).nextFollowUp());
+    }
+
+    @Test
+    void changingTheFollowUpDateResetsDoneButOtherEditsKeepIt() {
+        Fixture f = new Fixture();
+        LocalDate today = f.service.today();
+        f.aliceRecord.setFollowUpDate(today.plusDays(5));
+        f.aliceRecord.setFollowUpDone(true);
+        Long id = f.aliceRecord.getId();
+        Long petId = f.alicePet.getId();
+
+        // Same follow-up date: still done
+        f.service.update(f.alice, id, request(RecordType.TREATMENT, today, null, today.plusDays(5), petId));
+        assertTrue(f.aliceRecord.isFollowUpDoneFlag());
+
+        // New follow-up date: a new follow-up, not done yet
+        f.service.update(f.alice, id, request(RecordType.TREATMENT, today, null, today.plusDays(8), petId));
+        assertFalse(f.aliceRecord.isFollowUpDoneFlag());
+    }
+
     // ---------- helpers ----------
 
     private static void assertNotFound(org.junit.jupiter.api.function.Executable call) {
