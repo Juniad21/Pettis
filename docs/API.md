@@ -71,3 +71,19 @@ already shows, plus the open missing report's photo, description, date and area.
 
 `POST /api/lost-found/reports` and `PUT /api/lost-found/reports/{id}` now also return `400` ("This pet already has an
 open missing report (report #n)", on `petId`) when the pet already has another OPEN MISSING report.
+
+## Module 2: Nearby Services Map (Anik)
+
+Details: [nearby.md](nearby.md). Login required on every endpoint. Place data comes from Google Places (New) when the
+server key is set, otherwise from a fictional sample directory (`source: "sample"`). Google failures never cause a
+`500`: search falls back to sample data with a `notice`. The Places key never appears in any response. Saved places
+always belong to the logged-in user.
+
+| Method | Path | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/api/nearby/status` | - | `200 {placesConfigured, defaultRadiusKm, maxRadiusKm, categories: [{value, label}]}` | `401` |
+| GET | `/api/nearby/places?lat=&lng=&radiusKm=&category=&q=&openNow=&minRating=&sort=` | - | `200 {places: [{placeId, name, category, address, latitude, longitude, rating, ratingCount, openNow, phone, websiteUrl, mapsUrl, distanceKm, source, openingHours}], source: GOOGLE\|OPENSTREETMAP\|SAMPLE, notice, placesConfigured, lat, lng, radiusKm, category, sort}` | `400` (lat -90..90, lng -180..180, radiusKm 1..30, unknown category or sort, q over 100 chars, minRating 0..5), `401`, `429` (over 30 searches a minute) |
+| GET | `/api/nearby/places/{placeId}` | - | `200 NearbyPlaceItem` (Google id, `osm-{node\|way\|relation}-{id}` or `sample-{id}`) | `400`, `401`, `404`, `503` (live details unavailable) |
+| GET | `/api/nearby/favorites?lat=&lng=` | - | `200 [{placeId, name, category, savedAt, detailsAvailable, place}]` (own, newest first; `place` is `null` when details cannot be fetched) | `400`, `401` |
+| POST | `/api/nearby/favorites` | `{placeId, name (1-200), category}` | `200 {placeId, name, category, savedAt, detailsAvailable: false, place: null}` (idempotent: saving again returns the existing one; no Google call, so use `GET /api/nearby/favorites` for details) | `400` (incl. more than 100 saved), `401`, `404` (unknown sample id) |
+| DELETE | `/api/nearby/favorites/{placeId}` | - | `204` (idempotent) | `400`, `401` |
