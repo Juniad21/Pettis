@@ -127,3 +127,39 @@ most 10 per hour (`429`).
 The existing `/api/sos` endpoints are unchanged. `SosResponse` gains (additive): `publicArea`, `offers` (single
 request answers; `null` in the list), `pendingOffersCount`, `responderFirstName`, `acceptedOffer`, `acceptedAt`,
 `canAcceptOffers`, `thankYouNote`. Resolving or cancelling also declines pending offers.
+
+## Module 2: Communities and Messaging (Mashia)
+
+Details: [communities.md](communities.md). Login required everywhere. Users only ever appear as
+`{id, displayName}` (never email, phone or password hash). Communities and their threads are readable by every
+logged-in user; only members post. A conversation the caller is not part of is `404`. Permission problems are
+`403`. Limits: 30 messages per minute and 5 new threads per hour per user (`429`).
+`UserRef = {id, displayName}`.
+
+| Method | Path | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/api/communities?q=&topic=&mine=true\|false&page=&size=` | - | `200 {items: [{id, name, slug, description, topic, memberCount, threadCount, joined, myRole, createdAt}], page, size, totalElements, totalPages}` (`q` searches name and description, max 100; `size` 1-50, default 20) | `400`, `401` |
+| POST | `/api/communities` | `{name (3-60), topic, description? (500)}` | `201 CommunityDetail {id, name, slug, description, topic, memberCount, threadCount, createdBy: UserRef, createdAt, joined, myRole, canPost, canModerate, owner}`; the caller is OWNER | `400`, `401`, `409` (name or slug taken, with `fieldErrors.name`) |
+| GET | `/api/communities/{id}` | - | `200 CommunityDetail` | `401`, `404` |
+| POST | `/api/communities/{id}/join` | - | `200 CommunityDetail` | `401`, `404`, `409` (already a member) |
+| DELETE | `/api/communities/{id}/leave?transferTo=` | - | `204`; the OWNER must pass `transferTo` (a member's user id), who becomes OWNER | `400`, `401`, `404`, `409` (not a member; owner without `transferTo`; owner is the only member) |
+| GET | `/api/communities/{id}/members` | - | `200 [{user: UserRef, role, joinedAt, me}]` owner first, then moderators, then members | `401`, `404` |
+| PATCH | `/api/communities/{id}/members/{userId}/role` | `{role: OWNER\|MODERATOR\|MEMBER}` | `200 [MemberView]`; `OWNER` hands over ownership (caller becomes MODERATOR) | `400` (own role), `401`, `403` (not the owner), `404` |
+| DELETE | `/api/communities/{id}?confirm=true` | - | `204` (threads, replies and memberships go too) | `401`, `403` (not the owner), `404`, `409` (other members and no `confirm=true`) |
+| GET | `/api/communities/{id}/threads?page=&size=` | - | `200 {items: [{id, communityId, title, excerpt, author: UserRef, pinned, locked, replyCount, createdAt, lastActivityAt}], page, size, totalElements, totalPages}` pinned first, then most recently active | `400`, `401`, `404` |
+| POST | `/api/communities/{id}/threads` | `{title (3-120), body (1-3000)}` | `201 ThreadSummary` | `400`, `401`, `403` (not a member), `404`, `429` |
+| GET | `/api/threads/{threadId}?page=&size=` | - | `200 {id, community: {id, name, slug, topic}, title, body, author, pinned, locked, replyCount, createdAt, lastActivityAt, myRole, canReply, canModerate, replies: {items: [PostView], page, size, totalElements, totalPages}}`; `PostView = {id, threadId, author: UserRef\|null, body, createdAt, editedAt, deleted, mine, canEdit, canDelete}`, replies oldest first, removed ones as `body: "[removed]"`, `author: null` | `400`, `401`, `404` |
+| POST | `/api/threads/{threadId}/posts` | `{body (1-2000)}` | `201 PostView` | `400`, `401`, `403` (not a member), `404`, `409` (locked) |
+| PUT | `/api/posts/{postId}` | `{body (1-2000)}` | `200 PostView` (`editedAt` set) | `400`, `401`, `403` (not the author or no longer a member), `404`, `409` (removed, locked) |
+| DELETE | `/api/posts/{postId}` | - | `200 PostView` with `deleted: true` (soft delete; author, OWNER or MODERATOR) | `401`, `403`, `404` |
+| PATCH | `/api/threads/{threadId}/pin` | `{pinned: true\|false}` | `200 ThreadSummary` (OWNER or MODERATOR) | `400`, `401`, `403`, `404` |
+| PATCH | `/api/threads/{threadId}/lock` | `{locked: true\|false}` | `200 ThreadSummary` (OWNER or MODERATOR) | `400`, `401`, `403`, `404` |
+| GET | `/api/messages/conversations` | - | `200 [{id, otherUser: UserRef, lastMessage, lastMessageMine, lastMessageAt, unreadCount, blockedByMe, createdAt}]` newest activity first (an empty conversation only for the user who started it) | `401` |
+| POST | `/api/messages/conversations` | `{userId}` | `200 ConversationView` (the existing one for that pair, or a new one) | `400` (yourself, `fieldErrors.userId`), `401`, `404` (user) |
+| GET | `/api/messages/conversations/{id}/messages?afterId=&beforeId=&size=` | - | `200 {items: [{id, conversationId, sender: UserRef, mine, body, createdAt, readAt}], hasOlder}` oldest first; `afterId` = only newer (polling), `beforeId` = the page before, neither = newest page; `size` 1-100, default 30 | `400`, `401`, `404` |
+| POST | `/api/messages/conversations/{id}/messages` | `{body (1-1000)}` | `201 MessageView` | `400`, `401`, `403 "Message could not be delivered"` (the recipient blocked you; nothing stored), `404`, `409` (you blocked them), `429` |
+| PATCH | `/api/messages/conversations/{id}/read` | - | `200 {markedRead}` (the other person's unread messages) | `401`, `404` |
+| GET | `/api/messages/unread-count` | - | `200 {count}` (all conversations) | `401` |
+| GET | `/api/messages/users?query=` | - | `200 [{id, displayName, blockedByMe}]` display name match only, max 10, never the caller | `400` (under 2 or over 60 characters, `fieldErrors.query`), `401` |
+| POST | `/api/messages/block/{userId}` | - | `200 {userId, blocked: true}` (idempotent) | `400` (yourself), `401`, `404` |
+| DELETE | `/api/messages/block/{userId}` | - | `200 {userId, blocked: false}` (idempotent) | `401` |

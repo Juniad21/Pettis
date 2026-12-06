@@ -8,6 +8,7 @@ const navItems = [
   { href: '/lost-found', label: 'Lost & Found' },
   { href: '/nearby', label: 'Nearby Services' },
   { href: '/sos', label: 'SOS' },
+  { href: '/communities', label: 'Communities' },
 ];
 
 export default navItems;
