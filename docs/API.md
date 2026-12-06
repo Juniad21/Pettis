@@ -87,3 +87,43 @@ always belong to the logged-in user.
 | GET | `/api/nearby/favorites?lat=&lng=` | - | `200 [{placeId, name, category, savedAt, detailsAvailable, place}]` (own, newest first; `place` is `null` when details cannot be fetched) | `400`, `401` |
 | POST | `/api/nearby/favorites` | `{placeId, name (1-200), category}` | `200 {placeId, name, category, savedAt, detailsAvailable: false, place: null}` (idempotent: saving again returns the existing one; no Google call, so use `GET /api/nearby/favorites` for details) | `400` (incl. more than 100 saved), `401`, `404` (unknown sample id) |
 | DELETE | `/api/nearby/favorites/{placeId}` | - | `204` (idempotent) | `400`, `401` |
+
+## Module 2: SOS Requests (Moinuddin)
+
+Details: [sos.md](sos.md). Login required on every endpoint. Another user's request (or pet, on create) returns
+`404`. At most 3 active (OPEN or ACKNOWLEDGED) requests per owner. Status flow: OPEN to ACKNOWLEDGED, RESOLVED or
+CANCELLED; ACKNOWLEDGED to RESOLVED or CANCELLED; RESOLVED and CANCELLED are final. A CRITICAL request sends an ntfy
+push to the owner's own topic; a failed push never blocks saving.
+
+| Method | Path | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| POST | `/api/sos` | `{petId, assistanceType, urgency?, description (1-1000), incidentAddress (1-300), latitude?, longitude?, landmark?, contactPhone, contactName?}` | `201 {id, petId, petName, species, breed, ageYears, petPhotoUrl, assistanceType, urgency, status, description, incidentAddress, latitude, longitude, landmark, contactPhone, contactName, responderNote, firstAidTip, allowedNextStatuses, editable, deletable, createdAt, updatedAt, resolvedAt}` | `400` (incl. half a coordinate pair), `401`, `404` (pet), `409` (3 active requests) |
+| GET | `/api/sos?status=OPEN\|ACKNOWLEDGED\|RESOLVED\|CANCELLED` | - | `200 [SosResponse]` (own, newest first) | `400`, `401` |
+| GET | `/api/sos/summary` | - | `200 {total, active, maxActive, canCreate, countsByStatus, countsByAssistanceType}` | `401` |
+| GET | `/api/sos/{id}` | - | `200 SosResponse` | `401`, `404` |
+| PUT | `/api/sos/{id}` | as POST without `petId` | `200 SosResponse` | `400`, `401`, `404`, `409` (not OPEN) |
+| PATCH | `/api/sos/{id}/status` | `{status, responderNote? (500)}` | `200 SosResponse` (`resolvedAt` set on RESOLVED) | `400`, `401`, `404`, `409` (transition not allowed) |
+| DELETE | `/api/sos/{id}` | - | `204` | `401`, `404`, `409` (still OPEN or ACKNOWLEDGED) |
+
+### SOS Requests: Community board and offers
+
+Details: [sos.md](sos.md#community-sos-board). Login required. The board shows other users' OPEN (up to 48 hours
+old) and ACKNOWLEDGED requests, most urgent first; never the phone, email, contact name, landmark, exact address or
+exact coordinates (only the first name, an approximate area and coordinates rounded to 2 decimals). The exact
+contact is only given to the owner and, while ACKNOWLEDGED, to the accepted responder. A request the caller may not
+see is `404`. Offers: not on your own request (`400`), only while OPEN, one active offer per helper per request, at
+most 10 per hour (`429`).
+
+| Method | Path | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/api/sos/board?type=&urgency=&status=OPEN\|ACKNOWLEDGED&q=&page=&size=` | - | `200 {items: [{id, assistanceType, urgency, status, description, petName, species, breed, ageYears, ownerFirstName, area, approxLatitude, approxLongitude, createdAt, offersCount, offeredByMe, helpOnTheWay}], page, size, totalElements, totalPages}` (`q` searches the area, max 100; `size` 1-50, default 20) | `400`, `401` |
+| GET | `/api/sos/board/{id}` | - | `200 {request: SosBoardItem, viewerRole: OWNER\|RESPONDER\|VIEWER, canOffer, myOffer, responderFirstName, responderMessage, responderEtaMinutes, acceptedAt, thankYouNote, firstAidTip, contact: {incidentAddress, latitude, longitude, landmark, contactName, contactPhone} \| null}` | `401`, `404` |
+| POST | `/api/sos/{id}/offers` | `{message? (300), etaMinutes? (1-600)}` | `201 {offer: {id, helperFirstName, message, etaMinutes, status, createdAt}, request: SosBoardItem}`; notifies the owner (ntfy) | `400` (own request, validation), `401`, `404`, `409` (not OPEN, already offered), `429` |
+| DELETE | `/api/sos/{id}/offers/{offerId}` | - | `200 SosOfferView` with `status: WITHDRAWN` (own PENDING offer only) | `401`, `404`, `409` |
+| POST | `/api/sos/{id}/offers/{offerId}/accept` | - | `200 SosResponse`; request `ACKNOWLEDGED`, offer `ACCEPTED`, other pending offers `DECLINED`; notifies the helper (ntfy) | `401`, `404` (not the owner, unknown offer), `409` |
+| GET | `/api/sos/my-offers` | - | `200 [{offer: SosOfferView, request: SosBoardItem}]` newest first | `401` |
+| PATCH | `/api/sos/{id}/thank-you` | `{note? (300)}` | `200 SosResponse` (owner only, after RESOLVED) | `400`, `401`, `404`, `409` |
+
+The existing `/api/sos` endpoints are unchanged. `SosResponse` gains (additive): `publicArea`, `offers` (single
+request answers; `null` in the list), `pendingOffersCount`, `responderFirstName`, `acceptedOffer`, `acceptedAt`,
+`canAcceptOffers`, `thankYouNote`. Resolving or cancelling also declines pending offers.

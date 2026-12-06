@@ -7,6 +7,7 @@ const navItems = [
   { href: '/education', label: 'Education Hub' },
   { href: '/lost-found', label: 'Lost & Found' },
   { href: '/nearby', label: 'Nearby Services' },
+  { href: '/sos', label: 'SOS' },
 ];
 
 export default navItems;
