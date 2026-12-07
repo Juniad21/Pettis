@@ -9,6 +9,7 @@ const navItems = [
   { href: '/nearby', label: 'Nearby Services' },
   { href: '/sos', label: 'SOS' },
   { href: '/communities', label: 'Communities' },
+  { href: '/posts', label: 'Pet Posts' },
 ];
 
 export default navItems;
