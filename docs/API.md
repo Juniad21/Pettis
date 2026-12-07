@@ -163,3 +163,31 @@ logged-in user; only members post. A conversation the caller is not part of is `
 | GET | `/api/messages/users?query=` | - | `200 [{id, displayName, blockedByMe}]` display name match only, max 10, never the caller | `400` (under 2 or over 60 characters, `fieldErrors.query`), `401` |
 | POST | `/api/messages/block/{userId}` | - | `200 {userId, blocked: true}` (idempotent) | `400` (yourself), `401`, `404` |
 | DELETE | `/api/messages/block/{userId}` | - | `200 {userId, blocked: false}` (idempotent) | `401` |
+
+## Module 2: Pet Posts (Pronoy)
+
+Details: [posts.md](posts.md). Login required everywhere. Base path `/api/pet-posts` (`/api/posts/{postId}` already
+belongs to the Communities discussions). Users only ever appear as `AuthorRef = {id, displayName}` (never email,
+phone or password hash). Something the caller may not change (someone else's post or comment), a deleted post, and
+a post hidden by 3+ reports (for everyone but its author) are all `404`. Limits per user per hour: 10 posts,
+60 comments, 60 uploads (`429`).
+`PostView = {id, author: AuthorRef, caption, petId, petName, species, tags[], media: [{id, type: IMAGE|VIDEO, url, position}], likeCount, commentCount, likedByMe, savedByMe, reportedByMe, canEdit, hiddenUnderReview, createdAt, updatedAt}`;
+`PostPage = {items: [PostView], page, size, totalElements, totalPages}`.
+
+| Method | Path | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/api/pet-posts?species=&tag=&q=&mine=&saved=&page=&size=` | - | `200 PostPage`, newest first; `size` 1-50, default 12 | `400` (`fieldErrors`), `401` |
+| GET | `/api/pet-posts/mine?page=&size=` | - | `200 PostPage` (the caller's posts, hidden ones included with `hiddenUnderReview: true`) | `400`, `401` |
+| GET | `/api/pet-posts/saved?page=&size=` | - | `200 PostPage` (posts the caller saved) | `400`, `401` |
+| POST | `/api/pet-posts/media` | raw file body with its `Content-Type` (photos and videos), or multipart `file` (photos up to 5 MB); optional `?filename=` | `201 {type, url, publicId, contentType, size}` | `400` (`fieldErrors.file`: type or content), `401`, `413` (photo over 5 MB, video over 25 MB), `429` |
+| POST | `/api/pet-posts` | `{caption (1-2000), petId?, petName? (60), species? (40), tags? [max 5], media? [{type, url, publicId?}] (max 6, max 1 VIDEO)}` | `201 PostView` | `400` (`fieldErrors.caption\|petId\|tags\|media`), `401`, `429` |
+| GET | `/api/pet-posts/{id}` | - | `200 PostView` | `401`, `404` |
+| PUT | `/api/pet-posts/{id}` | `{caption, tags?, media? [{id?, type, url, publicId?}]}` (`media` null = unchanged) | `200 PostView` | `400`, `401`, `404` (not the author) |
+| DELETE | `/api/pet-posts/{id}` | - | `204` (soft delete) | `401`, `404` (not the author) |
+| POST | `/api/pet-posts/{id}/like` | - | `200 {postId, liked, likeCount}` (toggle) | `401`, `404`, `409` (double click race) |
+| POST | `/api/pet-posts/{id}/save` | - | `200 {postId, saved}` (toggle) | `401`, `404`, `409` |
+| GET | `/api/pet-posts/{id}/comments?page=&size=` | - | `200 {items: [{id, postId, author: AuthorRef\|null, body, createdAt, editedAt, deleted, mine, canEdit, canDelete}], page, size, totalElements, totalPages}` oldest first, removed ones as `body: "[removed]"`, `author: null`; `size` default 20 | `400`, `401`, `404` |
+| POST | `/api/pet-posts/{id}/comments` | `{body (1-500)}` | `201 CommentView` | `400`, `401`, `404`, `429` |
+| PUT | `/api/pet-posts/comments/{commentId}` | `{body (1-500)}` | `200 CommentView` (`editedAt` set) | `400`, `401`, `404` (not the comment's author), `409` (removed) |
+| DELETE | `/api/pet-posts/comments/{commentId}` | - | `200 CommentView` with `deleted: true` (comment author or post author) | `401`, `404` |
+| POST | `/api/pet-posts/{id}/report` | `{reason: SPAM\|INAPPROPRIATE\|MISLEADING\|OTHER, note? (300)}` | `201 {postId, reported: true, message}` | `400` (own post, `fieldErrors`), `401`, `404`, `409` (already reported) |
