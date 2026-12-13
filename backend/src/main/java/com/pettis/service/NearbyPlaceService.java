@@ -1,18 +1,22 @@
 package com.pettis.service;
 
+import com.pettis.config.AppProperties;
 import com.pettis.config.NearbyProperties;
 import com.pettis.dto.NearbyDtos;
 import com.pettis.dto.NearbyDtos.*;
 import com.pettis.exception.ApiException;
 import com.pettis.exception.NearbyFieldException;
 import com.pettis.model.NearbyCategory;
-import com.pettis.model.NearbyRealPlace;
+import com.pettis.model.NearbySamplePlace;
 import com.pettis.model.NearbySavedPlace;
 import com.pettis.model.User;
-import com.pettis.repository.NearbyRealPlaceRepository;
+import com.pettis.repository.NearbySamplePlaceRepository;
 import com.pettis.repository.NearbySavedPlaceRepository;
 import com.pettis.service.GooglePlacesService.PlacesException;
 import com.pettis.service.OverpassService.OverpassException;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -21,6 +25,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -30,14 +38,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Nearby Services Map (Module 2, Anik). Provider order for a search:
  * <ol>
  *   <li>Google Places, when the server key is set and the call works (source GOOGLE);</li>
- *   <li>otherwise live OpenStreetMap through the free Overpass API, when enabled and the call works
- *       (OPENSTREETMAP);</li>
- *   <li>otherwise the stored copy of real OpenStreetMap places for Greater Dhaka, filled by
- *       {@link NearbyRealPlaceImporter} (OPENSTREETMAP_STORED).</li>
+ *   <li>otherwise OpenStreetMap through the free Overpass API, when enabled and the call works (OPENSTREETMAP);</li>
+ *   <li>otherwise the fictional sample directory (SAMPLE).</li>
  * </ol>
- * The old fictional sample places are never returned any more (their table is kept, untouched). When nothing can
- * answer, the result is an empty list with source NONE and a notice; a provider problem never becomes a 500.
- * Favorites store only the place id, a name and the category.
+ * The response says which source answered and carries a notice for OpenStreetMap and sample data. A provider
+ * problem never becomes a 500. Favorites store only the place id, a name and the category.
  */
 @Service
 public class NearbyPlaceService {
@@ -50,32 +55,48 @@ public class NearbyPlaceService {
     /** Values of NearbySearchResponse.source. */
     public static final String SOURCE_GOOGLE = "GOOGLE";
     public static final String SOURCE_OSM = "OPENSTREETMAP";
-    public static final String SOURCE_STORED = "OPENSTREETMAP_STORED";
-    public static final String SOURCE_NONE = "NONE";
+    public static final String SOURCE_SAMPLE = "SAMPLE";
 
-    public static final String NOTICE_OSM = "Real places from OpenStreetMap (community data, may be incomplete)";
+    static final String NOTICE_NO_KEY =
+            "Showing sample data: live place data is not set up on this server (no Google Places key).";
+    static final String NOTICE_NO_RATINGS =
+            " Sample places have no ratings, so the minimum rating filter hides them.";
+    static final String NOTICE_OSM =
+            "Showing real places from OpenStreetMap (community data, may be incomplete, no ratings)";
     static final String NOTICE_OSM_NO_RATING_FILTER =
             " The minimum rating filter is not applied because OpenStreetMap has no ratings.";
     static final String NOTICE_OSM_NO_OPEN_NOW =
             " Opening status is not known for OpenStreetMap places, so \"Open now\" hides them.";
-    static final String NOTICE_STORED =
-            " Live OpenStreetMap was not available, so this is the copy saved on the server.";
-    static final String NOTICE_NONE =
-            "Live place data is not available right now. Please try again in a minute.";
+    static final String NOTICE_OSM_NO_HOSPITALS =
+            " OpenStreetMap has no separate tag for pet hospitals: try \"Vet clinics\".";
+
+    private static final Pattern HOURS = Pattern.compile("(\\d{1,2}):(\\d{2})\\s*-\\s*(\\d{1,2}):(\\d{2})");
 
     private final NearbyProperties props;
     private final GooglePlacesService google;
     private final OverpassService overpass;
-    private final NearbyRealPlaceRepository stored;
+    private final NearbySamplePlaceRepository samples;
     private final NearbySavedPlaceRepository saved;
+    private final ZoneId zone;
+    private final Supplier<Instant> clock;
 
+    @Autowired
     public NearbyPlaceService(NearbyProperties props, GooglePlacesService google, OverpassService overpass,
-                              NearbyRealPlaceRepository stored, NearbySavedPlaceRepository saved) {
+                              NearbySamplePlaceRepository samples, NearbySavedPlaceRepository saved, AppProperties app) {
+        this(props, google, overpass, samples, saved, ZoneId.of(app.timezone()), Instant::now);
+    }
+
+    /** For tests: fixed timezone and clock (used for the sample "open now" flag). */
+    public NearbyPlaceService(NearbyProperties props, GooglePlacesService google, OverpassService overpass,
+                              NearbySamplePlaceRepository samples, NearbySavedPlaceRepository saved, ZoneId zone,
+                              Supplier<Instant> clock) {
         this.props = props;
         this.google = google;
         this.overpass = overpass;
-        this.stored = stored;
+        this.samples = samples;
         this.saved = saved;
+        this.zone = zone;
+        this.clock = clock;
     }
 
     public NearbyStatusResponse status() {
@@ -89,8 +110,8 @@ public class NearbyPlaceService {
     // ---------- Search ----------
 
     /**
-     * Validates, then searches Google (when configured), else live OpenStreetMap (when enabled), else the stored
-     * real places. Never throws for a provider problem.
+     * Validates, then searches Google (when configured), else OpenStreetMap (when enabled), else the sample
+     * directory. Never throws for a provider problem.
      */
     public NearbySearchResponse search(Double lat, Double lng, Double radiusKm, String category, String q,
                                        Boolean openNow, Double minRating, String sort) {
@@ -124,6 +145,7 @@ public class NearbyPlaceService {
 
         List<NearbyPlaceItem> raw = null;
         String source = null;
+        String notice = null;
         String googleProblem = null;
         if (google.isConfigured()) {
             try {
@@ -138,40 +160,41 @@ public class NearbyPlaceService {
             try {
                 raw = textFilter(overpass.search(lat, lng, radius, cat), query);
                 source = SOURCE_OSM;
+                notice = NOTICE_OSM + ".";
+                if (googleProblem != null) {
+                    notice += " Google Places was unavailable (" + googleProblem + ").";
+                }
+                if (min > 0) {
+                    notice += NOTICE_OSM_NO_RATING_FILTER;
+                }
+                if (Boolean.TRUE.equals(openNow)) {
+                    notice += NOTICE_OSM_NO_OPEN_NOW;
+                }
+                if (cat == NearbyCategory.PET_HOSPITAL) {
+                    notice += NOTICE_OSM_NO_HOSPITALS;
+                }
             } catch (OverpassException e) {
                 osmProblem = e.getMessage();
             }
         }
         if (raw == null) {
-            raw = storedSearch(lat, lng, radius, cat, query);
-            source = raw.isEmpty() ? SOURCE_NONE : SOURCE_STORED;
-        }
-
-        String notice = null;
-        if (!SOURCE_GOOGLE.equals(source)) {
-            StringBuilder n = new StringBuilder(SOURCE_NONE.equals(source) ? NOTICE_NONE : NOTICE_OSM + ".");
-            if (SOURCE_STORED.equals(source)) {
-                n.append(NOTICE_STORED);
-            }
+            raw = sampleSearch(cat, query);
+            source = SOURCE_SAMPLE;
             if (googleProblem != null) {
-                n.append(" Google Places was unavailable (").append(googleProblem).append(").");
+                notice = "Live data unavailable (" + googleProblem
+                        + (osmProblem == null ? "" : "; " + osmProblem) + "), showing sample data.";
+            } else if (osmProblem != null) {
+                notice = "Live data unavailable (" + osmProblem + "), showing sample data.";
+            } else {
+                notice = NOTICE_NO_KEY;
             }
-            if (osmProblem != null) {
-                n.append(" OpenStreetMap: ").append(osmProblem).append('.');
+            if (min > 0) {
+                notice = notice + NOTICE_NO_RATINGS;
             }
-            if (!SOURCE_NONE.equals(source)) {
-                if (min > 0) {
-                    n.append(NOTICE_OSM_NO_RATING_FILTER);
-                }
-                if (Boolean.TRUE.equals(openNow)) {
-                    n.append(NOTICE_OSM_NO_OPEN_NOW);
-                }
-            }
-            notice = n.toString();
         }
 
         // OpenStreetMap has no ratings: the minimum rating filter is skipped instead of hiding every place
-        double ratingFilter = SOURCE_GOOGLE.equals(source) ? min : 0;
+        double ratingFilter = SOURCE_OSM.equals(source) ? 0 : min;
         List<NearbyPlaceItem> places = filterAndSort(raw, lat, lng, radius, Boolean.TRUE.equals(openNow), ratingFilter,
                 sortKey);
         return new NearbySearchResponse(places, source, notice, google.isConfigured(), lat, lng, radius, cat, sortKey);
@@ -189,40 +212,41 @@ public class NearbyPlaceService {
                 .toList();
     }
 
-    /** Stored real places in the box around the circle, of the category and text (distance is applied later). */
-    List<NearbyPlaceItem> storedSearch(double lat, double lng, double radiusKm, NearbyCategory category, String query) {
-        double dLat = radiusKm / 111.0;
-        double dLng = radiusKm / (111.0 * Math.max(0.1, Math.cos(Math.toRadians(lat))));
-        try {
-            List<NearbyRealPlace> rows = category == null
-                    ? stored.findInBox(lat - dLat, lng - dLng, lat + dLat, lng + dLng)
-                    : stored.findInBoxAndCategory(lat - dLat, lng - dLng, lat + dLat, lng + dLng, category);
-            return textFilter(rows.stream().map(NearbyPlaceService::toItem).toList(), query);
-        } catch (RuntimeException e) {
-            return List.of(); // the table is a last resort; a database problem shows the "not available" notice
-        }
+    /** Sample entries matching the category and the name/address text (distance is applied later). */
+    List<NearbyPlaceItem> sampleSearch(NearbyCategory category, String query) {
+        String needle = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        return samples.findAll().stream()
+                .filter(s -> category == null || s.getCategory() == category)
+                .filter(s -> needle.isEmpty()
+                        || s.getName().toLowerCase(Locale.ROOT).contains(needle)
+                        || (s.getAddress() != null && s.getAddress().toLowerCase(Locale.ROOT).contains(needle)))
+                .map(this::toItem)
+                .toList();
     }
 
     // ---------- Details ----------
 
     /**
-     * Current details of a Google or OpenStreetMap place. For Google the category label comes from the user's
-     * favorite if saved; OpenStreetMap places carry their own category from the tags, and fall back to the stored
-     * copy when Overpass is down. Old sample ids are not served any more (404).
+     * Current details of a Google, OpenStreetMap or sample place. For Google the category label comes from the
+     * user's favorite if saved; OpenStreetMap places carry their own category from the tags.
      */
     @Transactional(readOnly = true)
     public NearbyPlaceItem details(User user, String placeId) {
         requireValidPlaceId(placeId);
         if (isSampleId(placeId)) {
-            throw ApiException.notFound("Place not found");
+            return findSample(placeId).map(this::toItem)
+                    .orElseThrow(() -> ApiException.notFound("Place not found"));
         }
         if (OverpassService.isOsmId(placeId)) {
-            NearbyPlaceItem place = osmDetails(placeId, overpass.isEnabled());
-            if (place == null) {
+            if (!overpass.isEnabled()) {
                 throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
-                        "Live data unavailable: OpenStreetMap could not be reached for this place");
+                        "OpenStreetMap place details are turned off on this server");
             }
-            return place;
+            try {
+                return overpass.details(placeId);
+            } catch (OverpassException e) {
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Live data unavailable: " + e.getMessage());
+            }
         }
         if (!google.isConfigured()) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -234,22 +258,6 @@ public class NearbyPlaceService {
             return google.details(placeId, category);
         } catch (PlacesException e) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Live data unavailable: " + e.getMessage());
-        }
-    }
-
-    /** Live Overpass details (when asked), else the stored copy, else null. */
-    private NearbyPlaceItem osmDetails(String placeId, boolean tryLive) {
-        if (tryLive) {
-            try {
-                return overpass.details(placeId);
-            } catch (OverpassException e) {
-                // fall through to the stored copy
-            }
-        }
-        try {
-            return stored.findByOsmId(placeId).map(NearbyPlaceService::toItem).orElse(null);
-        } catch (RuntimeException e) {
-            return null;
         }
     }
 
@@ -272,7 +280,7 @@ public class NearbyPlaceService {
         for (NearbySavedPlace f : saved.findByUserOrderByCreatedAtDesc(user)) {
             NearbyPlaceItem place = null;
             if (isSampleId(f.getPlaceId())) {
-                place = null; // an old sample favorite: listed with its saved name, no details
+                place = findSample(f.getPlaceId()).map(this::toItem).orElse(null);
             } else if (OverpassService.isOsmId(f.getPlaceId())) {
                 if (osmUsable) {
                     try {
@@ -281,9 +289,6 @@ public class NearbyPlaceService {
                         osmUsable = false; // do not wait on Overpass again for every remaining favorite
                     }
                 }
-                if (place == null) {
-                    place = osmDetails(f.getPlaceId(), false);
-                }
             } else if (googleUsable) {
                 try {
                     place = google.details(f.getPlaceId(), f.getCategory());
@@ -291,7 +296,7 @@ public class NearbyPlaceService {
                     googleUsable = false; // do not wait on Google again for every remaining favorite
                 }
             }
-            if (place != null && lat != null && lng != null) { // withDistance: both were validated above
+            if (place != null && withDistance) {
                 place = place.withDistanceKm(distanceTo(place, lat, lng));
             }
             out.add(toFavorite(f, place));
@@ -310,8 +315,8 @@ public class NearbyPlaceService {
         if (existing.isPresent()) {
             return toFavorite(existing.get(), null);
         }
-        if (isSampleId(placeId)) {
-            throw ApiException.notFound("Place not found"); // sample places are not offered any more
+        if (isSampleId(placeId) && findSample(placeId).isEmpty()) {
+            throw ApiException.notFound("Place not found");
         }
         if (saved.countByUser(user) >= MAX_FAVORITES) {
             throw ApiException.badRequest("You can save up to " + MAX_FAVORITES + " places");
@@ -343,13 +348,19 @@ public class NearbyPlaceService {
                 place != null, place);
     }
 
-    /** A stored OpenStreetMap row as a place: no rating and no open-now, exactly like the live answer. */
-    static NearbyPlaceItem toItem(NearbyRealPlace p) {
-        String[] parts = p.getOsmId().split("-", 3); // osm-{type}-{id}
-        String mapsUrl = parts.length == 3 ? "https://www.openstreetmap.org/" + parts[1] + "/" + parts[2] : null;
-        return new NearbyPlaceItem(p.getOsmId(), p.getName(), p.getCategory(), p.getAddress(), p.getLatitude(),
-                p.getLongitude(), null, null, null, p.getPhone(), p.getWebsite(), mapsUrl, null, OverpassService.SOURCE,
-                p.getOpeningHours());
+    private Optional<NearbySamplePlace> findSample(String placeId) {
+        try {
+            return samples.findById(Long.parseLong(placeId.substring(SAMPLE_PREFIX.length())));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    NearbyPlaceItem toItem(NearbySamplePlace s) {
+        return new NearbyPlaceItem(SAMPLE_PREFIX + s.getId(), s.getName(), s.getCategory(), s.getAddress(),
+                s.getLatitude(), s.getLongitude(), null, null,
+                openNow(s.getOpeningHours(), LocalTime.ofInstant(clock.get(), zone)), s.getPhone(), null, null, null,
+                "sample");
     }
 
     static boolean isSampleId(String placeId) {
@@ -424,6 +435,30 @@ public class NearbyPlaceService {
                 .filter(p -> minRating <= 0 || (p.rating() != null && p.rating() >= minRating))
                 .sorted(order)
                 .toList();
+    }
+
+    /** "Open 24 hours" is always open; "Daily 09:00-21:00" is checked against now; anything else is unknown. */
+    static Boolean openNow(String hours, LocalTime now) {
+        if (hours == null || hours.isBlank()) {
+            return null;
+        }
+        if (hours.toLowerCase(Locale.ROOT).contains("24 hours")) {
+            return true;
+        }
+        Matcher m = HOURS.matcher(hours);
+        if (!m.find()) {
+            return null;
+        }
+        try {
+            LocalTime open = LocalTime.of(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+            LocalTime close = LocalTime.of(Integer.parseInt(m.group(3)) % 24, Integer.parseInt(m.group(4)));
+            if (close.isAfter(open)) {
+                return !now.isBefore(open) && now.isBefore(close);
+            }
+            return !now.isBefore(open) || now.isBefore(close); // past midnight
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private static String clip(String s, int max) {

@@ -37,16 +37,14 @@ import org.springframework.web.client.RestClientResponseException;
  * Free OpenStreetMap provider for the Nearby Services Map (Module 2, Anik), through the public Overpass API. No key
  * and no paid service. Used by {@link NearbyPlaceService} when Google Places is not configured or fails.
  * <ul>
- *   <li>Search: POST {nearby.overpass.url} with form field {@code data=<Overpass QL>}, asking for nodes, ways and
- *       relations ("out center") with pet-related tags inside a circle around the search point.</li>
+ *   <li>Search: POST {nearby.overpass.url} with form field {@code data=<Overpass QL>}, asking for nodes and ways
+ *       ("out center") with pet-related tags inside a circle around the search point.</li>
  *   <li>Details: the same endpoint with {@code node(id)} / {@code way(id)} / {@code relation(id)}.</li>
  * </ul>
  * OpenStreetMap has no ratings and no reliable "open now", so rating, ratingCount and openNow are always null; the
  * raw {@code opening_hours} text is passed on instead. Answers are cached in memory for 5 minutes per
  * (lat/lng rounded to 3 decimals, radius, category), with a size cap. Every failure (timeout, HTTP error, bad JSON)
- * throws {@link OverpassException} with a short, user-safe message, so the caller can fall back to the stored copy
- * of real places (nearby_real_places). Pet hospitals have no OpenStreetMap tag of their own: a veterinary place whose
- * name contains "hospital" is classed as PET_HOSPITAL (taken from the real name, nothing is invented).
+ * throws {@link OverpassException} with a short, user-safe message, so the caller can fall back to sample data.
  */
 @Service
 public class OverpassService {
@@ -113,7 +111,7 @@ public class OverpassService {
 
     /**
      * Pet services within radiusKm of the point, nearest first, each with distanceKm set. category null means all.
-     * PET_HOSPITAL asks for veterinary places and keeps those named "... hospital".
+     * PET_HOSPITAL has no OpenStreetMap tag, so it gives an empty list without a network call.
      */
     @SuppressWarnings("unchecked")
     public List<NearbyPlaceItem> search(double lat, double lng, double radiusKm, NearbyCategory category) {
@@ -257,58 +255,29 @@ public class OverpassService {
                 category == null ? "ALL" : category.name());
     }
 
-    /** The tag rules to query for a category (all of them for null; PET_HOSPITAL uses the veterinary tag). */
+    /** The tag rules to query for a category (all of them for null). */
     static List<TagRule> rulesFor(NearbyCategory category) {
-        NearbyCategory asked = category == NearbyCategory.PET_HOSPITAL ? NearbyCategory.VET_CLINIC : category;
-        return RULES.stream().filter(r -> asked == null || r.category() == asked).toList();
+        return RULES.stream().filter(r -> category == null || r.category() == category).toList();
     }
 
-    /** Overpass QL: nodes, ways and relations with any of the tags within radiusM metres, with centres. */
+    /** Overpass QL: nodes and ways with any of the tags within radiusM metres, with way centres. */
     static String searchQuery(double lat, double lng, int radiusM, List<TagRule> rules, int timeoutSeconds) {
         String around = String.format(Locale.ROOT, "(around:%d,%.6f,%.6f)", radiusM, lat, lng);
-        return "[out:json][timeout:" + timeoutSeconds + "];(" + selectors(rules, around) + ");out tags center "
-                + MAX_RESULTS + ";";
-    }
-
-    /**
-     * Overpass QL for every pet tag inside a bounding box (south, west, north, east), with centres and no result
-     * cap. Used by the one-time importer, one tile at a time.
-     */
-    public static String boxQuery(double south, double west, double north, double east, int timeoutSeconds) {
-        String box = String.format(Locale.ROOT, "(%.4f,%.4f,%.4f,%.4f)", south, west, north, east);
-        return "[out:json][timeout:" + timeoutSeconds + "];(" + selectors(RULES, box) + ");out tags center;";
-    }
-
-    private static String selectors(List<TagRule> rules, String filter) {
-        return rules.stream()
-                .flatMap(r -> Stream.of("node", "way", "relation")
-                        .map(t -> t + "[\"" + r.key() + "\"=\"" + r.value() + "\"]" + filter + ";"))
+        String selectors = rules.stream()
+                .flatMap(r -> Stream.of("node", "way")
+                        .map(t -> t + "[\"" + r.key() + "\"=\"" + r.value() + "\"]" + around + ";"))
                 .collect(Collectors.joining());
+        return "[out:json][timeout:" + timeoutSeconds + "];(" + selectors + ");out tags center " + MAX_RESULTS + ";";
     }
 
-    /**
-     * The category of an element from its tags; pet-related elements that match no rule are OTHER. A veterinary
-     * place whose own name says "hospital" is PET_HOSPITAL.
-     */
+    /** The category of an element from its tags; pet-related elements that match no rule are OTHER. */
     static NearbyCategory classify(JsonNode tags) {
         for (TagRule r : RULES) {
             if (r.value().equals(tags.path(r.key()).asText(""))) {
-                if (r.category() == NearbyCategory.VET_CLINIC && isHospitalName(tags)) {
-                    return NearbyCategory.PET_HOSPITAL;
-                }
                 return r.category();
             }
         }
         return NearbyCategory.OTHER;
-    }
-
-    private static boolean isHospitalName(JsonNode tags) {
-        for (String k : new String[] {"name", "name:en"}) {
-            if (tags.path(k).asText("").toLowerCase(Locale.ROOT).contains("hospital")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** Reads elements[*] of an Overpass response. Skips elements without an id or a location. Never throws. */

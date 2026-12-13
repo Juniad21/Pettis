@@ -34,8 +34,4 @@ public interface CommunityMemberRepository extends JpaRepository<CommunityMember
     @Query("select m.community.id, m.role from CommunityMember m where m.user.id = :userId"
             + " and m.community.id in :ids")
     List<Object[]> rolesOf(@Param("userId") Long userId, @Param("ids") Collection<Long> ids);
-
-    /** The user's memberships with their communities (messenger sidebar). */
-    @Query("select m from CommunityMember m join fetch m.community where m.user.id = :userId")
-    List<CommunityMember> findForUser(@Param("userId") Long userId);
 }

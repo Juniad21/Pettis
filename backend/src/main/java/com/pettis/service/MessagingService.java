@@ -2,31 +2,26 @@ package com.pettis.service;
 
 import static com.pettis.service.CommunitySupport.countMap;
 import static com.pettis.service.CommunitySupport.sameUser;
+import static com.pettis.service.CommunitySupport.trimToNull;
 import static com.pettis.service.CommunitySupport.userRef;
 
 import com.pettis.dto.MessagingDtos.*;
 import com.pettis.exception.ApiException;
 import com.pettis.exception.CommunityFieldException;
-import com.pettis.model.ChatMessageType;
-import com.pettis.model.ChatScope;
 import com.pettis.model.DirectConversation;
 import com.pettis.model.DirectMessage;
-import com.pettis.model.MessageReaction;
 import com.pettis.model.User;
 import com.pettis.model.UserBlock;
 import com.pettis.repository.CommunityUserRepository;
 import com.pettis.repository.DirectConversationRepository;
 import com.pettis.repository.DirectMessageRepository;
-import com.pettis.repository.MessageReactionRepository;
 import com.pettis.repository.UserBlockRepository;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -46,10 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Blocking: a message to someone who blocked you is refused with the generic {@link #UNDELIVERED} answer,
  *       which never says why. The blocker sees the conversation as blocked and can unblock it.</li>
  *   <li>People search matches display names only and returns id and display name only.</li>
- *   <li>Messenger upgrade: TEXT, STICKER, IMAGE and VIDEO messages (ChatSupport.validate), replies to a message of
- *       the same conversation, unsend of one's own messages (content cleared, "This message was removed"), one
- *       emoji reaction per person per message, "Delivered" when the recipient is online, and live pushes plus
- *       notifications through ChatRealtime after every change.</li>
  * </ul>
  */
 @Service
@@ -69,32 +60,24 @@ public class MessagingService {
     private final UserBlockRepository blocks;
     private final CommunityUserRepository users;
     private final DirectMessageRateLimiter limiter;
-    private final MessageReactionRepository reactions;
-    private final ChatMediaService media;
-    private final ChatRealtime realtime;
     private final Supplier<Instant> clock;
 
     @Autowired
     public MessagingService(DirectConversationRepository conversations, DirectMessageRepository messages,
                             UserBlockRepository blocks, CommunityUserRepository users,
-                            DirectMessageRateLimiter limiter, MessageReactionRepository reactions,
-                            ChatMediaService media, ChatRealtime realtime) {
-        this(conversations, messages, blocks, users, limiter, reactions, media, realtime, Instant::now);
+                            DirectMessageRateLimiter limiter) {
+        this(conversations, messages, blocks, users, limiter, Instant::now);
     }
 
     /** For tests. */
     public MessagingService(DirectConversationRepository conversations, DirectMessageRepository messages,
                             UserBlockRepository blocks, CommunityUserRepository users,
-                            DirectMessageRateLimiter limiter, MessageReactionRepository reactions,
-                            ChatMediaService media, ChatRealtime realtime, Supplier<Instant> clock) {
+                            DirectMessageRateLimiter limiter, Supplier<Instant> clock) {
         this.conversations = conversations;
         this.messages = messages;
         this.blocks = blocks;
         this.users = users;
         this.limiter = limiter;
-        this.reactions = reactions;
-        this.media = media;
-        this.realtime = realtime;
         this.clock = clock;
     }
 
@@ -150,7 +133,7 @@ public class MessagingService {
         }
         if (afterId != null) {
             List<DirectMessage> newer = messages.findAfter(c.getId(), afterId, PageRequest.of(0, n));
-            return new MessagePage(toViews(newer, me), false);
+            return new MessagePage(newer.stream().map(m -> toView(m, me)).toList(), false);
         }
         List<DirectMessage> page = beforeId != null
                 ? messages.findBefore(c.getId(), beforeId, PageRequest.of(0, n + 1))
@@ -158,7 +141,7 @@ public class MessagingService {
         boolean hasOlder = page.size() > n;
         List<DirectMessage> shown = new ArrayList<>(page.subList(0, Math.min(n, page.size())));
         Collections.reverse(shown);
-        return new MessagePage(toViews(shown, me), hasOlder);
+        return new MessagePage(shown.stream().map(m -> toView(m, me)).toList(), hasOlder);
     }
 
     /**
@@ -169,13 +152,9 @@ public class MessagingService {
     public MessageView send(User me, Long conversationId, SendMessageRequest req) {
         DirectConversation c = require(me, conversationId);
         User other = otherUser(c, me);
-        ChatSupport.Content content = ChatSupport.validate(req, media);
-        Long replyTo = req.replyToMessageId();
-        if (replyTo != null) {
-            DirectMessage quoted = messages.findById(replyTo).orElse(null);
-            if (quoted == null || !quoted.getConversation().getId().equals(c.getId())) {
-                throw new CommunityFieldException("replyToMessageId", "You can only reply to a message in this chat");
-            }
+        String body = trimToNull(req.body());
+        if (body == null) {
+            throw new CommunityFieldException("body", "Message cannot be empty");
         }
         if (blocks.findPair(me.getId(), other.getId()).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "You blocked this person. Unblock them to send a message.");
@@ -189,114 +168,19 @@ public class MessagingService {
         DirectMessage m = new DirectMessage();
         m.setConversation(c);
         m.setSender(me);
-        m.setBody(content.body());
-        m.setMessageType(content.type());
-        m.setStickerKey(content.stickerKey());
-        m.setMediaUrl(content.mediaUrl());
-        m.setMediaPublicId(content.mediaPublicId());
-        m.setMediaWidth(content.mediaWidth());
-        m.setMediaHeight(content.mediaHeight());
-        m.setReplyToMessageId(replyTo);
+        m.setBody(body);
         m.setCreatedAt(now);
-        if (realtime.presence().isOnline(other.getId())) {
-            m.setDeliveredAt(now);
-        }
         DirectMessage saved = messages.saveAndFlush(m);
         c.setLastMessageAt(now);
         conversations.saveAndFlush(c);
-        realtime.directMessage(c, me, other, viewer -> toViews(List.of(saved), viewer).get(0),
-                ChatSupport.preview(saved.getMessageType(), saved.getBody(), false, PREVIEW_LENGTH));
-        return toViews(List.of(saved), me).get(0);
+        return toView(saved, me);
     }
 
-    /** Marks everything the other person sent in this conversation as read, and tells them ("Seen"). */
+    /** Marks everything the other person sent in this conversation as read. */
     @Transactional
     public ReadResult markRead(User me, Long conversationId) {
         DirectConversation c = require(me, conversationId);
-        Instant now = clock.get();
-        int marked = messages.markRead(c.getId(), me.getId(), now);
-        if (marked > 0) {
-            realtime.directRead(c, me, otherUser(c, me), now);
-        } else {
-            realtime.notifications().markGroupRead(me.getId(), ChatRealtime.dmGroup(c.getId()));
-        }
-        return new ReadResult(marked);
-    }
-
-    /**
-     * Unsend: only the sender, and only once. The text, sticker and media link are cleared, so the content is gone
-     * for both people; the bubble stays as "This message was removed".
-     */
-    @Transactional
-    public MessageView unsend(User me, Long messageId) {
-        DirectMessage m = requireMessage(me, messageId);
-        if (!sameUser(m.getSender(), me)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "You can only remove your own messages");
-        }
-        if (!m.isDeleted()) {
-            m.setDeletedAt(clock.get());
-            m.setBody("");
-            m.setStickerKey(null);
-            m.setMediaUrl(null);
-            m.setMediaPublicId(null);
-            m.setMediaWidth(null);
-            m.setMediaHeight(null);
-            messages.saveAndFlush(m);
-        }
-        return pushUpdate(m, me);
-    }
-
-    /** One reaction per person: a new emoji replaces the old one, the same emoji removes it. */
-    @Transactional
-    public MessageView react(User me, Long messageId, ReactionRequest req) {
-        String emoji = ChatSupport.requireReaction(req.emoji());
-        DirectMessage m = requireMessage(me, messageId);
-        if (m.isDeleted()) {
-            throw new ApiException(HttpStatus.CONFLICT, "This message was removed");
-        }
-        toggleReaction(reactions, ChatScope.DIRECT, m.getId(), me, emoji, clock.get());
-        return pushUpdate(m, me);
-    }
-
-    /** The other person is typing (STOMP only, never stored). Silently ignored when not a participant. */
-    @Transactional(readOnly = true)
-    public void typing(User me, Long conversationId, boolean typing) {
-        conversations.findForParticipant(conversationId, me.getId())
-                .ifPresent(c -> realtime.directTyping(c, me, otherUser(c, me), typing));
-    }
-
-    /** One reaction per user and message: same emoji = remove, other emoji = replace. */
-    static void toggleReaction(MessageReactionRepository repo, ChatScope scope, Long messageId, User me, String emoji,
-                               Instant now) {
-        MessageReaction existing = repo.findMine(scope, messageId, me.getId()).orElse(null);
-        if (existing != null && existing.getEmoji().equals(emoji)) {
-            repo.delete(existing);
-            return;
-        }
-        MessageReaction r = existing != null ? existing : new MessageReaction();
-        r.setScope(scope);
-        r.setMessageId(messageId);
-        r.setUser(me);
-        r.setEmoji(emoji);
-        r.setCreatedAt(now);
-        repo.saveAndFlush(r); // uq_message_reactions_one_per_user guards a double click
-    }
-
-    private MessageView pushUpdate(DirectMessage m, User me) {
-        DirectConversation c = m.getConversation();
-        User other = otherUser(c, me);
-        realtime.directUpdate(me, other, viewer -> toViews(List.of(m), viewer).get(0));
-        return toViews(List.of(m), me).get(0);
-    }
-
-    /** A message of a conversation the caller is part of, or a 404. */
-    private DirectMessage requireMessage(User me, Long messageId) {
-        DirectMessage m = messages.findDetail(messageId).orElseThrow(() -> ApiException.notFound("Message not found"));
-        DirectConversation c = m.getConversation();
-        if (!Objects.equals(c.getUserA().getId(), me.getId()) && !Objects.equals(c.getUserB().getId(), me.getId())) {
-            throw ApiException.notFound("Message not found");
-        }
-        return m;
+        return new ReadResult(messages.markRead(c.getId(), me.getId(), clock.get()));
     }
 
     // ---------- people ----------
@@ -372,54 +256,14 @@ public class MessagingService {
             User other = otherUser(c, me);
             DirectMessage m = last.get(c.getId());
             return new ConversationView(c.getId(), userRef(other),
-                    m == null ? null : ChatSupport.preview(m.getMessageType(), m.getBody(), m.isDeleted(), PREVIEW_LENGTH),
+                    m == null ? null : CommunitySupport.preview(m.getBody(), PREVIEW_LENGTH),
                     m != null && sameUser(m.getSender(), me), c.getLastMessageAt(),
                     unread.getOrDefault(c.getId(), 0L), blocked.contains(other.getId()), c.getCreatedAt());
         }).toList();
     }
 
-    /** Views with reactions and reply quotes, loaded for the whole page at once (no N+1). */
-    private List<MessageView> toViews(List<DirectMessage> list, User me) {
-        if (list.isEmpty()) {
-            return List.of();
-        }
-        List<Long> ids = list.stream().map(DirectMessage::getId).toList();
-        Map<Long, List<ReactionSummary>> reacts = ChatSupport.reactions(reactions, ChatScope.DIRECT, ids, me.getId());
-        Set<Long> replyIds = new HashSet<>();
-        for (DirectMessage m : list) {
-            if (m.getReplyToMessageId() != null) {
-                replyIds.add(m.getReplyToMessageId());
-            }
-        }
-        Map<Long, DirectMessage> quoted = replyIds.isEmpty() ? Map.of() : messages.findWithSender(replyIds).stream()
-                .collect(Collectors.toMap(DirectMessage::getId, Function.identity(), (x, y) -> x));
-        return list.stream().map(m -> toView(m, me, reacts.getOrDefault(m.getId(), List.of()),
-                m.getReplyToMessageId() == null ? null : quoted.get(m.getReplyToMessageId()))).toList();
-    }
-
-    private static MessageView toView(DirectMessage m, User me, List<ReactionSummary> reacts, DirectMessage quoted) {
-        boolean deleted = m.isDeleted();
-        ReplyPreview reply = quoted == null ? null : new ReplyPreview(quoted.getId(), userRef(quoted.getSender()),
-                ChatMessageType.orText(quoted.getMessageType()),
-                ChatSupport.preview(quoted.getMessageType(), quoted.getBody(), quoted.isDeleted(), PREVIEW_LENGTH),
-                quoted.isDeleted());
+    private static MessageView toView(DirectMessage m, User me) {
         return new MessageView(m.getId(), m.getConversation().getId(), userRef(m.getSender()),
-                sameUser(m.getSender(), me), deleted ? "" : m.getBody(), m.getCreatedAt(), m.getReadAt(),
-                ChatMessageType.orText(m.getMessageType()), deleted ? null : m.getStickerKey(),
-                deleted ? null : UploadUrls.current(m.getMediaUrl()), deleted ? null : m.getMediaWidth(),
-                deleted ? null : m.getMediaHeight(), reply, deleted, m.getEditedAt(),
-                m.getDeliveredAt() != null ? m.getDeliveredAt() : m.getReadAt(), deleted ? List.of() : reacts);
-    }
-
-    /** The user just connected: everything waiting for them is now "Delivered". */
-    @Transactional
-    public int markDelivered(Long userId) {
-        return messages.markDelivered(userId, clock.get());
-    }
-
-    /** Ids of the users the caller has a conversation with (for presence). */
-    @Transactional(readOnly = true)
-    public Collection<Long> partnerIds(User me) {
-        return conversations.findForUser(me.getId()).stream().map(c -> otherUser(c, me).getId()).toList();
+                sameUser(m.getSender(), me), m.getBody(), m.getCreatedAt(), m.getReadAt());
     }
 }

@@ -1,23 +1,14 @@
 package com.pettis;
 
-import com.pettis.config.AppProperties;
-import com.pettis.dto.ChatDtos.RealtimeEvent;
 import com.pettis.model.Community;
-import com.pettis.model.CommunityChatMessage;
-import com.pettis.model.CommunityChatRead;
 import com.pettis.model.CommunityMember;
 import com.pettis.model.CommunityPost;
 import com.pettis.model.CommunityRole;
 import com.pettis.model.CommunityThread;
 import com.pettis.model.DirectConversation;
 import com.pettis.model.DirectMessage;
-import com.pettis.model.MessageReaction;
 import com.pettis.model.User;
 import com.pettis.model.UserBlock;
-import com.pettis.model.UserNotification;
-import com.pettis.model.UserPresence;
-import com.pettis.repository.CommunityChatMessageRepository;
-import com.pettis.repository.CommunityChatReadRepository;
 import com.pettis.repository.CommunityMemberRepository;
 import com.pettis.repository.CommunityPostRepository;
 import com.pettis.repository.CommunityRepository;
@@ -25,24 +16,12 @@ import com.pettis.repository.CommunityThreadRepository;
 import com.pettis.repository.CommunityUserRepository;
 import com.pettis.repository.DirectConversationRepository;
 import com.pettis.repository.DirectMessageRepository;
-import com.pettis.repository.MessageReactionRepository;
 import com.pettis.repository.UserBlockRepository;
-import com.pettis.repository.UserNotificationRepository;
-import com.pettis.repository.UserPresenceRepository;
-import com.pettis.service.ChatMediaService;
-import com.pettis.service.ChatReadMarkers;
-import com.pettis.service.ChatRealtime;
-import com.pettis.service.ChatUploadRateLimiter;
-import com.pettis.service.CommunityActivityHub;
-import com.pettis.service.CommunityChatService;
 import com.pettis.service.CommunityService;
 import com.pettis.service.CommunityThreadRateLimiter;
 import com.pettis.service.DirectMessageRateLimiter;
 import com.pettis.service.DiscussionService;
 import com.pettis.service.MessagingService;
-import com.pettis.service.NotificationCenter;
-import com.pettis.service.PresenceService;
-import com.pettis.service.RealtimeGateway;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
@@ -56,7 +35,6 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import java.util.Optional;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
@@ -79,18 +57,7 @@ final class CommunityFakes {
     final List<DirectConversation> conversations = new ArrayList<>();
     final List<DirectMessage> messages = new ArrayList<>();
     final List<UserBlock> blocks = new ArrayList<>();
-    final List<MessageReaction> reactions = new ArrayList<>();
-    final List<CommunityChatMessage> roomMessages = new ArrayList<>();
-    final List<CommunityChatRead> reads = new ArrayList<>();
-    final List<UserPresence> presenceRows = new ArrayList<>();
-    final List<UserNotification> notifications = new ArrayList<>();
-    /** Every realtime push: target ("user:1", "room:5" or "presence"), destination and the event. */
-    final List<Pushed> pushes = new ArrayList<>();
     private long nextId = 100;
-
-    record Pushed(String target, String destination, RealtimeEvent event) {}
-
-    static final String BACKEND = "http://localhost:8080";
 
     Instant now = Instant.parse("2026-12-06T10:00:00Z");
 
@@ -98,13 +65,6 @@ final class CommunityFakes {
     final DiscussionService discussions;
     final MessagingService messaging;
     final CommunityUserRepository userRepo;
-    final RealtimeGateway gateway;
-    final PresenceService presence;
-    final NotificationCenter notificationCenter;
-    final ChatRealtime realtime;
-    final ChatMediaService media;
-    final ChatReadMarkers markers;
-    final CommunityChatService chat;
 
     CommunityFakes() {
         CommunityRepository communityRepo = fake(CommunityRepository.class, (proxy, m, args) -> switch (m.getName()) {
@@ -218,25 +178,12 @@ final class CommunityFakes {
                     .values().stream().toList();
             case "countUnread" -> counts(messages.stream()
                     .filter(x -> ((Collection<?>) args[1]).contains(x.getConversation().getId())
-                            && unreadFor(x, (Long) args[0]))
+                            && !x.getSender().getId().equals(args[0]) && x.getReadAt() == null)
                     .map(x -> x.getConversation().getId()));
             case "countUnreadTotal" -> messages.stream()
-                    .filter(x -> participant(x.getConversation(), (Long) args[0]) && unreadFor(x, (Long) args[0]))
+                    .filter(x -> participant(x.getConversation(), (Long) args[0])
+                            && !x.getSender().getId().equals(args[0]) && x.getReadAt() == null)
                     .count();
-            case "findDetail", "findById" -> messages.stream().filter(x -> x.getId().equals(args[0])).findFirst();
-            case "findWithSender" -> messages.stream()
-                    .filter(x -> ((Collection<?>) args[0]).contains(x.getId())).toList();
-            case "markDelivered" -> {
-                int n = 0;
-                for (DirectMessage x : messages) {
-                    if (x.getDeliveredAt() == null && x.getReadAt() == null && !x.getSender().getId().equals(args[0])
-                            && participant(x.getConversation(), (Long) args[0])) {
-                        x.setDeliveredAt((Instant) args[1]);
-                        n++;
-                    }
-                }
-                yield n;
-            }
             case "markRead" -> {
                 int n = 0;
                 for (DirectMessage x : messages) {
@@ -277,181 +224,11 @@ final class CommunityFakes {
             default -> unexpected(m.getName());
         });
 
-        MessageReactionRepository reactionRepo = fake(MessageReactionRepository.class, (proxy, m, args) -> switch (m.getName()) {
-            case "findMine" -> reactions.stream().filter(r -> r.getScope() == args[0]
-                    && r.getMessageId().equals(args[1]) && r.getUser().getId().equals(args[2])).findFirst();
-            case "findRows" -> reactions.stream().filter(r -> r.getScope() == args[0]
-                    && ((Collection<?>) args[1]).contains(r.getMessageId()))
-                    .sorted(Comparator.comparing(MessageReaction::getId))
-                    .map(r -> new Object[] {r.getMessageId(), r.getEmoji(), r.getUser().getId()}).toList();
-            case "save", "saveAndFlush" -> {
-                MessageReaction r = (MessageReaction) args[0];
-                if (r.getId() == null && reactions.stream().anyMatch(x -> x.getScope() == r.getScope()
-                        && x.getMessageId().equals(r.getMessageId()) && x.getUser().getId().equals(r.getUser().getId()))) {
-                    throw new AssertionError("Two reactions by one user on one message (unique constraint)");
-                }
-                yield save(reactions, r, MessageReaction::getId, MessageReaction::setId);
-            }
-            case "delete" -> reactions.remove(args[0]) ? null : null;
-            default -> unexpected(m.getName());
-        });
-
-        CommunityChatMessageRepository roomRepo = fake(CommunityChatMessageRepository.class, (proxy, m, args) -> switch (m.getName()) {
-            case "findLatest" -> limit(inRoom((Long) args[0])
-                    .sorted(Comparator.comparing(CommunityChatMessage::getId).reversed()), (Pageable) args[1]);
-            case "findBefore" -> limit(inRoom((Long) args[0]).filter(x -> x.getId() < (Long) args[1])
-                    .sorted(Comparator.comparing(CommunityChatMessage::getId).reversed()), (Pageable) args[2]);
-            case "findAfter" -> limit(inRoom((Long) args[0]).filter(x -> x.getId() > (Long) args[1])
-                    .sorted(Comparator.comparing(CommunityChatMessage::getId)), (Pageable) args[2]);
-            case "findDetail", "findById" -> roomMessages.stream().filter(x -> x.getId().equals(args[0])).findFirst();
-            case "findWithSender" -> roomMessages.stream()
-                    .filter(x -> ((Collection<?>) args[0]).contains(x.getId())).toList();
-            case "findLastMessages" -> roomMessages.stream()
-                    .filter(x -> ((Collection<?>) args[0]).contains(x.getCommunity().getId()))
-                    .collect(Collectors.toMap(x -> x.getCommunity().getId(), Function.identity(),
-                            (x, y) -> x.getId() > y.getId() ? x : y))
-                    .values().stream().toList();
-            case "findMaxId" -> inRoom((Long) args[0]).map(CommunityChatMessage::getId)
-                    .max(Comparator.naturalOrder()).orElse(null);
-            case "countUnread" -> counts(roomMessages.stream()
-                    .filter(x -> ((Collection<?>) args[1]).contains(x.getCommunity().getId())
-                            && !x.getSender().getId().equals(args[0]) && x.getDeletedAt() == null
-                            && reads.stream().noneMatch(r -> r.getCommunityId().equals(x.getCommunity().getId())
-                                    && r.getUserId().equals(args[0]) && r.getLastReadMessageId() >= x.getId()))
-                    .map(x -> x.getCommunity().getId()));
-            case "countByCommunityId" -> inRoom((Long) args[0]).count();
-            case "save", "saveAndFlush" -> save(roomMessages, (CommunityChatMessage) args[0],
-                    CommunityChatMessage::getId, CommunityChatMessage::setId);
-            default -> unexpected(m.getName());
-        });
-
-        CommunityChatReadRepository readRepo = fake(CommunityChatReadRepository.class, (proxy, m, args) -> switch (m.getName()) {
-            case "findByCommunityIdAndUserId" -> reads.stream().filter(r -> r.getCommunityId().equals(args[0])
-                    && r.getUserId().equals(args[1])).findFirst();
-            case "save", "saveAndFlush" -> save(reads, (CommunityChatRead) args[0], CommunityChatRead::getId,
-                    CommunityChatRead::setId);
-            default -> unexpected(m.getName());
-        });
-
-        UserPresenceRepository presenceRepo = fake(UserPresenceRepository.class, (proxy, m, args) -> switch (m.getName()) {
-            case "findById" -> presenceRows.stream().filter(p -> p.getUserId().equals(args[0])).findFirst();
-            case "findByUserIdIn" -> presenceRows.stream()
-                    .filter(p -> ((Collection<?>) args[0]).contains(p.getUserId())).toList();
-            case "save", "saveAndFlush" -> {
-                UserPresence p = (UserPresence) args[0];
-                presenceRows.removeIf(x -> x.getUserId().equals(p.getUserId()));
-                presenceRows.add(p);
-                yield p;
-            }
-            default -> unexpected(m.getName());
-        });
-
-        UserNotificationRepository notificationRepo = fake(UserNotificationRepository.class, (proxy, m, args) -> switch (m.getName()) {
-            case "findForUser" -> page(notifications.stream().filter(n -> n.getUser().getId().equals(args[0])),
-                    newestFirst(), (Pageable) args[1]);
-            case "findUnreadForUser" -> page(notifications.stream()
-                    .filter(n -> n.getUser().getId().equals(args[0]) && n.getReadAt() == null),
-                    newestFirst(), (Pageable) args[1]);
-            case "findMine" -> notifications.stream().filter(n -> n.getId().equals(args[0])
-                    && n.getUser().getId().equals(args[1])).findFirst();
-            case "findById" -> notifications.stream().filter(n -> n.getId().equals(args[0])).findFirst();
-            case "findUnreadGroup" -> notifications.stream().filter(n -> n.getUser().getId().equals(args[0])
-                    && Objects.equals(n.getGroupKey(), args[1]) && n.getReadAt() == null).findFirst();
-            case "countUnread" -> notifications.stream()
-                    .filter(n -> n.getUser().getId().equals(args[0]) && n.getReadAt() == null).count();
-            case "countByUserAndTitle" -> notifications.stream()
-                    .filter(n -> n.getUser().getId().equals(args[0]) && n.getTitle().equals(args[1])).count();
-            case "markAllRead" -> {
-                int n = 0;
-                for (UserNotification x : notifications) {
-                    if (x.getUser().getId().equals(args[0]) && x.getReadAt() == null) {
-                        x.setReadAt((Instant) args[1]);
-                        n++;
-                    }
-                }
-                yield n;
-            }
-            case "markGroupRead" -> {
-                int n = 0;
-                for (UserNotification x : notifications) {
-                    if (x.getUser().getId().equals(args[0]) && Objects.equals(x.getGroupKey(), args[1])
-                            && x.getReadAt() == null) {
-                        x.setReadAt((Instant) args[2]);
-                        n++;
-                    }
-                }
-                yield n;
-            }
-            case "save", "saveAndFlush" -> save(notifications, (UserNotification) args[0], UserNotification::getId,
-                    UserNotification::setId);
-            case "delete" -> notifications.remove(args[0]) ? null : null;
-            default -> unexpected(m.getName());
-        });
-
-        gateway = new RealtimeGateway() {
-            @Override
-            public void toUser(Long userId, String queue, RealtimeEvent event) {
-                pushes.add(new Pushed("user:" + userId, queue, event));
-            }
-
-            @Override
-            public void toRoom(Long communityId, RealtimeEvent event) {
-                pushes.add(new Pushed("room:" + communityId, RealtimeGateway.roomTopic(communityId), event));
-            }
-
-            @Override
-            public void broadcastPresence(RealtimeEvent event) {
-                pushes.add(new Pushed("presence", RealtimeGateway.TOPIC_PRESENCE, event));
-            }
-        };
-        AppProperties props = new AppProperties("http://localhost:3000", BACKEND, "Asia/Dhaka", null,
-                new AppProperties.Cloudinary("", "", "", "pettis/pets"), null, new AppProperties.Upload("./uploads"),
-                null);
-        presence = new PresenceService(presenceRepo, gateway, () -> now);
-        notificationCenter = new NotificationCenter(notificationRepo, gateway, () -> now);
-        realtime = new ChatRealtime(gateway, presence, notificationCenter, memberRepo);
-        media = new ChatMediaService(props, new ChatUploadRateLimiter(() -> now));
-        markers = new ChatReadMarkers(readRepo, roomRepo, () -> now);
-
         communityService = new CommunityService(communityRepo, memberRepo, threadRepo, this::tick);
         discussions = new DiscussionService(communityService, threadRepo, postRepo,
                 new CommunityThreadRateLimiter(() -> now), this::tick);
-        DirectMessageRateLimiter limiter = new DirectMessageRateLimiter(() -> now);
-        messaging = new MessagingService(conversationRepo, messageRepo, blockRepo, userRepo, limiter, reactionRepo,
-                media, realtime, this::tick);
-        chat = new CommunityChatService(communityService, memberRepo, roomRepo, markers, reactionRepo, limiter, media,
-                realtime, this::tick);
-        CommunityActivityHub hub = new CommunityActivityHub(realtime, markers);
-        communityService.setActivityListener(hub);
-        discussions.setActivityListener(hub);
-    }
-
-    /** What the unread queries count: to the user, not read, not unsent, and not from someone the user blocked. */
-    private boolean unreadFor(DirectMessage x, Long userId) {
-        return !x.getSender().getId().equals(userId) && x.getReadAt() == null && x.getDeletedAt() == null
-                && blocks.stream().noneMatch(b -> b.getBlocker().getId().equals(userId)
-                        && b.getBlocked().getId().equals(x.getSender().getId()));
-    }
-
-    private Stream<CommunityChatMessage> inRoom(Long id) {
-        return roomMessages.stream().filter(x -> x.getCommunity().getId().equals(id));
-    }
-
-    private static Comparator<UserNotification> newestFirst() {
-        return Comparator.comparing(UserNotification::getCreatedAt).thenComparing(UserNotification::getId).reversed();
-    }
-
-    /** Pushes of one event type to one target ("user:1", "room:5", "presence"). */
-    List<Pushed> pushed(String target, String type) {
-        return pushes.stream().filter(p -> p.target().equals(target) && p.event().type().equals(type)).toList();
-    }
-
-    List<UserNotification> notificationsOf(User u) {
-        return notifications.stream().filter(n -> n.getUser().getId().equals(u.getId())).toList();
-    }
-
-    Optional<CommunityChatMessage> roomMessage(Long id) {
-        return roomMessages.stream().filter(x -> x.getId().equals(id)).findFirst();
+        messaging = new MessagingService(conversationRepo, messageRepo, blockRepo, userRepo,
+                new DirectMessageRateLimiter(() -> now), this::tick);
     }
 
     // ---------- helpers for the fakes ----------

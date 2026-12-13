@@ -327,7 +327,7 @@ public class SosService {
         String responder = s.getRespondingUser() == null ? null
                 : SosPrivacy.firstName(s.getRespondingUser(), "A helper");
         return new SosResponse(s.getId(), pet == null ? null : pet.getId(), s.getPetName(), s.getSpecies(),
-                s.getBreed(), s.getAgeYears(), pet == null ? null : UploadUrls.current(pet.getPhotoUrl()), s.getAssistanceType(),
+                s.getBreed(), s.getAgeYears(), pet == null ? null : pet.getPhotoUrl(), s.getAssistanceType(),
                 s.getUrgency(), s.getStatus(), s.getDescription(), s.getIncidentAddress(), s.getLatitude(),
                 s.getLongitude(), s.getLandmark(), s.getContactPhone(), s.getContactName(), s.getResponderNote(),
                 firstAidTip(s.getAssistanceType()), allowedNext(s.getStatus()), s.getStatus() == SosStatus.OPEN,

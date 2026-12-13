@@ -1,8 +1,8 @@
 import { chatTime } from '@/lib/communityFormat';
 import UserAvatar from '@/components/communities/UserAvatar';
 
-/** Left column of the messenger: newest first, unread badges, the last message preview and a green dot when online. */
-export default function ConversationList({ conversations, activeId, onOpen, online = {} }) {
+/** Left column of the messenger: newest first, unread badges and the last message preview. */
+export default function ConversationList({ conversations, activeId, onOpen }) {
   return (
     <ul className="divide-y divide-slate-100" aria-label="Conversations">
       {conversations.map((c) => {
@@ -18,16 +18,7 @@ export default function ConversationList({ conversations, activeId, onOpen, onli
                 active ? 'bg-brand-50' : 'hover:bg-slate-50'
               }`}
             >
-              <span className="relative">
-                <UserAvatar user={c.otherUser} />
-                {online[c.otherUser.id] && (
-                  <span
-                    className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white"
-                    aria-label="Online"
-                    title="Online"
-                  />
-                )}
-              </span>
+              <UserAvatar user={c.otherUser} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
                   <span className={`truncate text-sm ${unread ? 'font-extrabold text-slate-900' : 'font-semibold text-slate-800'}`}>

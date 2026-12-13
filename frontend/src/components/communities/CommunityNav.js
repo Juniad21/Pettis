@@ -1,9 +1,10 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useMessenger } from '@/lib/messenger/MessengerContext';
-import { ConnectionBadge } from '@/components/messenger/NotificationBell';
+import { api } from '@/lib/api';
+import { MESSAGES_CHANGED_EVENT, UNREAD_POLL_MS } from '@/lib/communityFormat';
 
 const TABS = [
   { href: '/communities', label: 'Communities', icon: '🏘️' },
@@ -11,13 +12,34 @@ const TABS = [
 ];
 
 /**
- * Tabs shared by every Communities page. The Messages tab shows the unread count of direct and group chats, kept live by
- * the messenger connection (and polled every 5 s while the connection is down).
+ * Tabs shared by every Communities page. The Messages tab shows the unread count (one small count query, refreshed
+ * every 30 seconds while the tab is visible and right after messages are read or sent).
  */
 export default function CommunityNav() {
   const pathname = usePathname();
   const current = pathname.startsWith('/communities/messages') ? '/communities/messages' : '/communities';
-  const { chatUnread: unread } = useMessenger();
+  const [unread, setUnread] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      api('/api/messages/unread-count')
+        .then((r) => !cancelled && setUnread(r.count))
+        .catch(() => {});
+    load();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') load();
+    }, UNREAD_POLL_MS);
+    const onVisible = () => document.visibilityState === 'visible' && load();
+    window.addEventListener(MESSAGES_CHANGED_EVENT, load);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener(MESSAGES_CHANGED_EVENT, load);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [pathname]);
 
   return (
     <nav aria-label="Community sections" className="-mx-1 mb-6 overflow-x-auto px-1">
@@ -50,9 +72,6 @@ export default function CommunityNav() {
           );
         })}
       </ul>
-      <span className="ml-3 align-middle">
-        <ConnectionBadge />
-      </span>
     </nav>
   );
 }

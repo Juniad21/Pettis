@@ -27,7 +27,6 @@ export default function CommunitiesPage() {
   const [error, setError] = useState('');
   const [joiningId, setJoiningId] = useState(null);
   const [notice, setNotice] = useState('');
-  const [joinError, setJoinError] = useState('');
   const [creating, setCreating] = useState(false);
   const requestId = useRef(0);
 
@@ -66,7 +65,6 @@ export default function CommunitiesPage() {
   async function join(community) {
     setJoiningId(community.id);
     setNotice('');
-    setJoinError('');
     try {
       const updated = await api(`/api/communities/${community.id}/join`, { method: 'POST' });
       setData((d) => ({
@@ -77,7 +75,7 @@ export default function CommunitiesPage() {
       }));
       setNotice(`You joined ${community.name}.`);
     } catch (e) {
-      setJoinError(`Could not join ${community.name}: ${e.message}`);
+      setNotice(e.message);
     } finally {
       setJoiningId(null);
     }
@@ -160,11 +158,6 @@ export default function CommunitiesPage() {
       {notice && (
         <p role="status" className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800">
           {notice}
-        </p>
-      )}
-      {joinError && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {joinError}
         </p>
       )}
       {error && (

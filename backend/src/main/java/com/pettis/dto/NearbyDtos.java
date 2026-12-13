@@ -46,9 +46,8 @@ public final class NearbyDtos {
     }
 
     /**
-     * source says which provider answered: "GOOGLE", "OPENSTREETMAP" (live), "OPENSTREETMAP_STORED" (the saved copy
-     * of real places) or "NONE" (nothing could answer; empty list). notice carries the OpenStreetMap banner or
-     * explains the fallback; it is null when Google answered.
+     * source says which provider answered: "GOOGLE", "OPENSTREETMAP" or "SAMPLE". notice explains the data
+     * (OpenStreetMap banner) or a fallback; it is null when Google answered.
      */
     public record NearbySearchResponse(
             List<NearbyPlaceItem> places, String source, String notice, boolean placesConfigured,

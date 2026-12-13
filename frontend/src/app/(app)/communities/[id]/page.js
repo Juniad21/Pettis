@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
-import { useAuth } from '@/lib/AuthContext';
 import { formatDateTime } from '@/lib/format';
 import { plural } from '@/lib/communityFormat';
 import Dialog from '@/components/communities/Dialog';
@@ -14,20 +13,16 @@ import RoleBadge from '@/components/communities/RoleBadge';
 import ThreadListItem from '@/components/communities/ThreadListItem';
 import TopicBadge from '@/components/communities/TopicBadge';
 import Spinner from '@/components/Spinner';
-import ChatPanel from '@/components/messenger/ChatPanel';
-import OnlineMembers from '@/components/messenger/OnlineMembers';
 
 const PAGE_SIZE = 20;
 
 export default function CommunityPage() {
   const { id } = useParams();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const { user } = useAuth();
   const [community, setCommunity] = useState(null);
   const [threads, setThreads] = useState(null);
   const [members, setMembers] = useState(null);
-  const [tab, setTab] = useState(searchParams.get('tab') === 'chat' ? 'chat' : 'discussions');
+  const [tab, setTab] = useState('discussions');
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -216,7 +211,6 @@ export default function CommunityPage() {
       <div role="tablist" aria-label="Community sections" className="flex gap-1 border-b border-slate-200">
         {[
           { key: 'discussions', label: `Discussions (${community.threadCount})` },
-          { key: 'chat', label: '💬 Chat' },
           { key: 'members', label: `Members (${community.memberCount})` },
         ].map((t) => (
           <button
@@ -290,34 +284,6 @@ export default function CommunityPage() {
             </>
           )}
         </section>
-      ) : tab === 'chat' ? (
-        community.joined ? (
-          <section aria-label="Group chat" className="grid gap-4 lg:grid-cols-[1fr_260px]">
-            <div className="card flex h-[65vh] min-h-[420px] flex-col overflow-hidden p-0">
-              <ChatPanel
-                key={`room-${id}`}
-                kind="room"
-                id={Number(id)}
-                me={user}
-                emptyText={`No messages yet. Say hello to ${community.name}!`}
-              />
-            </div>
-            <div className="lg:h-[65vh]">
-              <OnlineMembers communityId={id} />
-            </div>
-          </section>
-        ) : (
-          <div className="card flex flex-col items-center gap-3 px-4 py-12 text-center">
-            <span className="text-5xl" aria-hidden>
-              💬
-            </span>
-            <h2 className="text-lg font-bold text-slate-800">The group chat is for members</h2>
-            <p className="max-w-sm text-sm text-slate-500">Join {community.name} to read and send messages here.</p>
-            <button type="button" className="btn-primary" onClick={join} disabled={busy}>
-              {busy ? 'Joining…' : 'Join community'}
-            </button>
-          </div>
-        )
       ) : members === null ? (
         <Spinner />
       ) : (

@@ -5,21 +5,17 @@ import { useEffect, useRef } from 'react';
 /** A simple accessible modal: Escape and the backdrop close it, focus moves inside on open. */
 export default function Dialog({ title, onClose, children, wide = false }) {
   const ref = useRef(null);
-  // Parents pass an inline onClose, which changes on every render; keeping it in a ref stops the effect below from
-  // re-running (and stealing focus back to the first field) each time the parent re-renders.
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
 
   useEffect(() => {
     const previous = document.activeElement;
     ref.current?.querySelector('input, textarea, select, button')?.focus();
-    const onKey = (e) => e.key === 'Escape' && closeRef.current();
+    const onKey = (e) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
       previous?.focus?.();
     };
-  }, []);
+  }, [onClose]);
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4">

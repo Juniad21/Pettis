@@ -50,7 +50,6 @@ public class DiscussionService {
     private final CommunityPostRepository posts;
     private final CommunityThreadRateLimiter limiter;
     private final Supplier<Instant> clock;
-    private CommunityActivityListener activity = new CommunityActivityListener() {};
 
     @Autowired
     public DiscussionService(CommunityService communityService, CommunityThreadRepository threads,
@@ -67,11 +66,6 @@ public class DiscussionService {
         this.posts = posts;
         this.limiter = limiter;
         this.clock = clock;
-    }
-
-    /** Optional hook for the notification bar (see CommunityActivityHub). */
-    public void setActivityListener(CommunityActivityListener listener) {
-        this.activity = listener == null ? new CommunityActivityListener() {} : listener;
     }
 
     // ---------- threads ----------
@@ -171,11 +165,6 @@ public class DiscussionService {
         CommunityPost saved = posts.saveAndFlush(p);
         t.setLastActivityAt(now);
         threads.saveAndFlush(t);
-        try {
-            activity.replyPosted(t, saved, author);
-        } catch (RuntimeException e) {
-            // a notification problem never blocks a reply
-        }
         return toPostView(saved, author, role, t);
     }
 
@@ -271,7 +260,7 @@ public class DiscussionService {
         }
         boolean member = viewerRole != null;
         boolean canEdit = mine && member && !t.isLocked();
-        boolean canDelete = mine || (viewerRole != null && viewerRole.canModerate());
+        boolean canDelete = mine || (member && viewerRole.canModerate());
         return new PostView(p.getId(), t.getId(), userRef(p.getAuthor()), p.getBody(), p.getCreatedAt(),
                 p.getEditedAt(), false, mine, canEdit, canDelete);
     }

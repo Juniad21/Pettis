@@ -1,6 +1,6 @@
 // Helpers for the Nearby Services Map (Module 2, Anik). Everything from Google is shown as plain text only.
 
-/** Central Dhaka, used when the browser location is unavailable. */
+/** Central Dhaka, used when the browser location is unavailable (the sample directory lives here). */
 export const DEFAULT_CENTER = { lat: 23.8103, lng: 90.4125 };
 
 export const CATEGORY_OPTIONS = [
@@ -66,43 +66,6 @@ export function formatRating(rating, count) {
 export function directionsUrl(place) {
   if (place?.latitude == null || place?.longitude == null) return null;
   return `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`;
-}
-
-/** Plain OpenStreetMap directions link (no key needed). */
-export function osmDirectionsUrl(place) {
-  if (place?.latitude == null || place?.longitude == null) return null;
-  return `https://www.openstreetmap.org/directions?to=${place.latitude}%2C${place.longitude}`;
-}
-
-/** The place's own OpenStreetMap page (only for openstreetmap.org links the server built from the osm id). */
-export function osmPageUrl(place) {
-  const url = safeHttpUrl(place?.mapsUrl);
-  return url && url.startsWith('https://www.openstreetmap.org/') ? url : null;
-}
-
-/** Search sources that are real OpenStreetMap places (live or the copy stored on the server). */
-export function isOsmSource(source) {
-  return source === 'OPENSTREETMAP' || source === 'OPENSTREETMAP_STORED';
-}
-
-export const OSM_BANNER = 'Real places from OpenStreetMap (community data, may be incomplete)';
-
-/**
- * Turns a typed area ("Dhanmondi 27", "Uttara sector 7") into a map centre with OpenStreetMap Nominatim, limited to
- * Bangladesh. Called only when the user submits the search (Nominatim allows about one request a second).
- */
-export async function geocodeArea(text) {
-  const q = String(text || '').trim();
-  if (!q) return null;
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=bd&q=${encodeURIComponent(q)}`;
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error('Area search is not available right now.');
-  const list = await res.json();
-  if (!Array.isArray(list) || list.length === 0) return null;
-  const lat = Number(list[0].lat);
-  const lng = Number(list[0].lon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return { lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5, label: String(list[0].display_name || q) };
 }
 
 /** tel: link with only digits and a leading +, or null. */

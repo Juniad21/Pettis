@@ -75,17 +75,17 @@ open missing report (report #n)", on `petId`) when the pet already has another O
 ## Module 2: Nearby Services Map (Anik)
 
 Details: [nearby.md](nearby.md). Login required on every endpoint. Place data comes from Google Places (New) when the
-server key is set, otherwise from real OpenStreetMap places (live Overpass, then the stored copy in
-`nearby_real_places`). Provider failures never cause a `500`: search falls back with a `notice`. The Places key never appears in any response. Saved places
+server key is set, otherwise from a fictional sample directory (`source: "sample"`). Google failures never cause a
+`500`: search falls back to sample data with a `notice`. The Places key never appears in any response. Saved places
 always belong to the logged-in user.
 
 | Method | Path | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
 | GET | `/api/nearby/status` | - | `200 {placesConfigured, defaultRadiusKm, maxRadiusKm, categories: [{value, label}]}` | `401` |
-| GET | `/api/nearby/places?lat=&lng=&radiusKm=&category=&q=&openNow=&minRating=&sort=` | - | `200 {places: [{placeId, name, category, address, latitude, longitude, rating, ratingCount, openNow, phone, websiteUrl, mapsUrl, distanceKm, source, openingHours}], source: GOOGLE\|OPENSTREETMAP\|OPENSTREETMAP_STORED\|NONE, notice, placesConfigured, lat, lng, radiusKm, category, sort}` | `400` (lat -90..90, lng -180..180, radiusKm 1..30, unknown category or sort, q over 100 chars, minRating 0..5), `401`, `429` (over 30 searches a minute) |
-| GET | `/api/nearby/places/{placeId}` | - | `200 NearbyPlaceItem` (Google id or `osm-{node\|way\|relation}-{id}`; old `sample-{id}` ids are `404`) | `400`, `401`, `404`, `503` (live details unavailable) |
+| GET | `/api/nearby/places?lat=&lng=&radiusKm=&category=&q=&openNow=&minRating=&sort=` | - | `200 {places: [{placeId, name, category, address, latitude, longitude, rating, ratingCount, openNow, phone, websiteUrl, mapsUrl, distanceKm, source, openingHours}], source: GOOGLE\|OPENSTREETMAP\|SAMPLE, notice, placesConfigured, lat, lng, radiusKm, category, sort}` | `400` (lat -90..90, lng -180..180, radiusKm 1..30, unknown category or sort, q over 100 chars, minRating 0..5), `401`, `429` (over 30 searches a minute) |
+| GET | `/api/nearby/places/{placeId}` | - | `200 NearbyPlaceItem` (Google id, `osm-{node\|way\|relation}-{id}` or `sample-{id}`) | `400`, `401`, `404`, `503` (live details unavailable) |
 | GET | `/api/nearby/favorites?lat=&lng=` | - | `200 [{placeId, name, category, savedAt, detailsAvailable, place}]` (own, newest first; `place` is `null` when details cannot be fetched) | `400`, `401` |
-| POST | `/api/nearby/favorites` | `{placeId, name (1-200), category}` | `200 {placeId, name, category, savedAt, detailsAvailable: false, place: null}` (idempotent: saving again returns the existing one; no Google call, so use `GET /api/nearby/favorites` for details) | `400` (incl. more than 100 saved), `401`, `404` (old `sample-...` id) |
+| POST | `/api/nearby/favorites` | `{placeId, name (1-200), category}` | `200 {placeId, name, category, savedAt, detailsAvailable: false, place: null}` (idempotent: saving again returns the existing one; no Google call, so use `GET /api/nearby/favorites` for details) | `400` (incl. more than 100 saved), `401`, `404` (unknown sample id) |
 | DELETE | `/api/nearby/favorites/{placeId}` | - | `204` (idempotent) | `400`, `401` |
 
 ## Module 2: SOS Requests (Moinuddin)
@@ -191,42 +191,3 @@ a post hidden by 3+ reports (for everyone but its author) are all `404`. Limits 
 | PUT | `/api/pet-posts/comments/{commentId}` | `{body (1-500)}` | `200 CommentView` (`editedAt` set) | `400`, `401`, `404` (not the comment's author), `409` (removed) |
 | DELETE | `/api/pet-posts/comments/{commentId}` | - | `200 CommentView` with `deleted: true` (comment author or post author) | `401`, `404` |
 | POST | `/api/pet-posts/{id}/report` | `{reason: SPAM\|INAPPROPRIATE\|MISLEADING\|OTHER, note? (300)}` | `201 {postId, reported: true, message}` | `400` (own post, `fieldErrors`), `401`, `404`, `409` (already reported) |
-
-### Real-time messenger, group chat, presence and notifications (Mashia)
-
-Details: [communities.md](communities.md#real-time-stomp-over-websocket-with-a-polling-fallback). Login required.
-`MessageView` (direct) and `RoomMessageView` (group) share the shape `{id, conversationId|communityId, sender:
-UserRef, mine, body, createdAt, messageType: TEXT|STICKER|IMAGE|VIDEO, stickerKey, mediaUrl, mediaWidth,
-mediaHeight, replyTo: {id, sender, messageType, preview, deleted}|null, deleted, editedAt, reactions: [{emoji,
-count, mine, userIds}]}`; direct messages also carry `readAt` and `deliveredAt`. Send body (both kinds):
-`{body? (max 1000), messageType?, stickerKey?, mediaUrl?, mediaPublicId?, mediaWidth?, mediaHeight?,
-replyToMessageId?}`; plain `{body}` still works. Reaction body: `{emoji}` (one of 👍 ❤️ 😂 😮 😢 🐾; the same emoji again
-removes it). A group chat is for members only (`403 "Join this community to use its group chat"`).
-
-| Method | Path | Body | Success | Errors |
-| --- | --- | --- | --- | --- |
-| GET | `/api/messenger/overview` | - | `200 {conversations: [ConversationView], rooms: [{communityId, name, topic, myRole, unreadCount, lastMessage, lastSender, lastMessageAt}], directUnread, roomUnread, notificationsUnread}` | `401` |
-| POST | `/api/messenger/media?filename=` | raw file body (`Content-Type` image/jpeg, image/png, image/webp up to 5 MB; video/mp4, video/webm up to 25 MB) or multipart `file` | `200 {type, url, publicId, contentType, size}` (send `url` and `publicId` in the message) | `400`, `401`, `429` (20 uploads per 10 minutes), `500` (the file could not be saved). Stored on Cloudinary when configured, otherwise in the backend's local `./uploads` folder |
-| GET | `/api/presence?userIds=1,2` | - | `200 [{userId, online, lastSeenAt}]` (no `userIds`: your conversation partners; max 100) | `400`, `401` |
-| POST | `/api/presence/heartbeat` | `{kind: dm\|room, id}` or empty | `204` (polling fallback: online and which chat is open) | `401` |
-| GET | `/api/messages/conversations/{id}/messages` | - | as before, with the new message fields | `400`, `401`, `404` |
-| POST | `/api/messages/conversations/{id}/messages` | send body | `201 MessageView` | as before, plus `400` for bad sticker, media or reply |
-| DELETE | `/api/messages/messages/{messageId}` | - | `200 MessageView` with `deleted: true` (own messages only) | `401`, `404` |
-| PUT | `/api/messages/messages/{messageId}/reaction` | `{emoji}` | `200 MessageView` | `400`, `401`, `404` |
-| GET | `/api/communities/{id}/chat/messages?afterId=&beforeId=&size=` | - | `200 {items: [RoomMessageView], hasOlder}` oldest first | `400`, `401`, `403`, `404` |
-| POST | `/api/communities/{id}/chat/messages` | send body | `201 RoomMessageView` | `400`, `401`, `403`, `404`, `429` |
-| DELETE | `/api/communities/{id}/chat/messages/{messageId}` | - | `200 RoomMessageView` (`deleted: true`; own messages only) | `401`, `403`, `404` |
-| PUT | `/api/communities/{id}/chat/messages/{messageId}/reaction` | `{emoji}` | `200 RoomMessageView` | `400`, `401`, `403`, `404` |
-| PATCH | `/api/communities/{id}/chat/read` | - | `200 {markedRead}` | `401`, `403`, `404` |
-| GET | `/api/communities/{id}/chat/members` | - | `200 [{user: UserRef, role, online, lastSeenAt, me}]` | `401`, `403`, `404` |
-| GET | `/api/notifications?page=&size=&unreadOnly=` | - | `200 {items: [{id, type: MESSAGE\|COMMUNITY_MESSAGE\|MENTION\|NEW_REPLY\|MEMBER_JOINED\|SYSTEM, title, body, link, count, read, createdAt}], page, size, totalElements, totalPages}` newest first, own only | `400`, `401` |
-| GET | `/api/notifications/unread-count` | - | `200 {count}` | `401` |
-| PATCH | `/api/notifications/{id}/read` | - | `200 NotificationView` | `401`, `404` (not yours) |
-| PATCH | `/api/notifications/read-all` | - | `200 {updated}` | `401` |
-| DELETE | `/api/notifications/{id}` | - | `204` | `401`, `404` (not yours) |
-
-**STOMP** (`ws://<backend>/ws`, plain WebSocket): `CONNECT` with header `Authorization: Bearer <jwt>`. Subscribe to
-`/user/queue/messages`, `/user/queue/notifications`, `/topic/presence` and `/topic/community.{id}` (members only).
-Send to `/app/typing` `{kind, id, typing}`, `/app/viewing` `{kind, id}` and `/app/presence.heartbeat`. Every push
-is `{type, data}` with `type` one of `dm.message`, `dm.update`, `dm.read`, `dm.typing`, `room.message`,
-`room.update`, `room.typing`, `notification`, `presence`.
