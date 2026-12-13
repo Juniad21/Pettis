@@ -1,0 +1,6 @@
+package com.pettis.model;
+
+/** REQUESTED -> CONFIRMED or DECLINED; CONFIRMED -> COMPLETED or CANCELLED; REQUESTED -> CANCELLED by the owner. */
+public enum BookingStatus {
+    REQUESTED, CONFIRMED, DECLINED, COMPLETED, CANCELLED
+}

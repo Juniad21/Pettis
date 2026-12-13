@@ -8,10 +8,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Module 3 added NotificationType values. Hibernate 6 creates a CHECK constraint listing the enum names when it first
- * creates user_notifications, and ddl-auto=update never widens it, so inserts with the new values would fail. This
- * drops that one constraint at startup (the column is still written only from the Java enum). Errors are logged and
- * ignored, so startup never breaks.
+ * Module 3 added NotificationType values (CONSULTATION_*, ADOPTION_*, and for services and transport
+ * BOOKING_REQUEST, BOOKING_UPDATE, TRANSPORT_REQUEST, TRANSPORT_UPDATE). Hibernate 6 creates a CHECK constraint
+ * listing the enum names when it first creates user_notifications, and ddl-auto=update never widens it, so inserts
+ * with the new values would fail. This drops that one constraint at startup (the column is still written only from
+ * the Java enum), which covers every value added since. Errors are logged and ignored, so startup never breaks.
  */
 @Component
 public class NotificationTypeConstraintFix {

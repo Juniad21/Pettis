@@ -5,8 +5,11 @@ import com.pettis.dto.AuthDtos.*;
 import com.pettis.exception.ApiException;
 import com.pettis.exception.CareFieldException;
 import com.pettis.model.AccountRole;
+import com.pettis.model.ProviderType;
+import com.pettis.model.ServiceProvider;
 import com.pettis.model.User;
 import com.pettis.model.VetProfile;
+import com.pettis.repository.ServiceProviderRepository;
 import com.pettis.repository.UserRepository;
 import com.pettis.repository.VetProfileRepository;
 import com.pettis.security.JwtService;
@@ -29,14 +32,16 @@ public class AuthService {
     private final JwtService jwt;
     private final AppProperties props;
     private final VetProfileRepository vetProfiles;
+    private final ServiceProviderRepository serviceProviders;
 
     public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt, AppProperties props,
-                       VetProfileRepository vetProfiles) {
+                       VetProfileRepository vetProfiles, ServiceProviderRepository serviceProviders) {
         this.users = users;
         this.encoder = encoder;
         this.jwt = jwt;
         this.props = props;
         this.vetProfiles = vetProfiles;
+        this.serviceProviders = serviceProviders;
     }
 
     /** Owner registration is unchanged; a VET registration also creates its VetProfile in the same transaction. */
@@ -46,6 +51,7 @@ public class AuthService {
         if (role == AccountRole.VET) {
             checkVetFields(req);
         }
+        ProviderType providerType = role == AccountRole.PROVIDER ? checkProviderFields(req) : null;
         String email = req.email().trim().toLowerCase();
         if (users.existsByEmail(email)) {
             throw new ApiException(HttpStatus.CONFLICT, "An account with this email already exists");
@@ -59,7 +65,20 @@ public class AuthService {
         if (role == AccountRole.VET) {
             user.setRole(AccountRole.VET);
         }
+        if (role == AccountRole.PROVIDER) {
+            user.setRole(AccountRole.PROVIDER);
+        }
         users.save(user);
+        if (role == AccountRole.PROVIDER) {
+            ServiceProvider provider = new ServiceProvider();
+            provider.setUser(user);
+            provider.setType(providerType);
+            provider.setBusinessName(req.businessName().trim());
+            provider.setCity(req.city().trim());
+            provider.setAddress(blankToNull(req.address()));
+            provider.setPhone(user.getPhone());
+            serviceProviders.save(provider);
+        }
         if (role == AccountRole.VET) {
             VetProfile profile = new VetProfile();
             profile.setUser(user);
@@ -82,7 +101,15 @@ public class AuthService {
 
     public UserDto toDto(User u) {
         return new UserDto(u.getId(), u.getFullName(), u.getEmail(), u.getPhone(), u.getNtfyTopic(),
-                props.ntfy().baseUrl() + "/" + u.getNtfyTopic(), u.effectiveRole().name());
+                props.ntfy().baseUrl() + "/" + u.getNtfyTopic(), u.effectiveRole().name(), providerTypeOf(u));
+    }
+
+    /** The business type of a PROVIDER account, null for everyone else. */
+    private String providerTypeOf(User u) {
+        if (u.getRole() != AccountRole.PROVIDER || u.getId() == null) {
+            return null;
+        }
+        return serviceProviders.findByUserId(u.getId()).map(p -> p.getType().name()).orElse(null);
     }
 
     private static AccountRole parseAccountType(String type) {
@@ -92,7 +119,37 @@ public class AuthService {
         if (type.trim().equalsIgnoreCase("VET")) {
             return AccountRole.VET;
         }
-        throw new CareFieldException("accountType", "Account type must be OWNER or VET");
+        if (type.trim().equalsIgnoreCase("PROVIDER")) {
+            return AccountRole.PROVIDER;
+        }
+        throw new CareFieldException("accountType", "Account type must be OWNER, VET or PROVIDER");
+    }
+
+    /** Checks the PROVIDER registration fields and returns the business type. */
+    private static ProviderType checkProviderFields(RegisterRequest req) {
+        Map<String, String> problems = new LinkedHashMap<>();
+        ProviderType type = null;
+        if (req.providerType() == null || req.providerType().isBlank()) {
+            problems.put("providerType", "Choose what kind of service you provide");
+        } else {
+            try {
+                type = ProviderType.valueOf(req.providerType().trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                problems.put("providerType", "Provider type must be VET_CLINIC, GROOMING, TRAINING or TRANSPORT");
+            }
+        }
+        if (req.businessName() == null || req.businessName().isBlank()) {
+            problems.put("businessName", "Business name is required for provider accounts");
+        } else if (req.businessName().trim().length() < 2) {
+            problems.put("businessName", "Business name must be at least 2 characters");
+        }
+        if (req.city() == null || req.city().isBlank()) {
+            problems.put("city", "City is required for provider accounts");
+        }
+        if (!problems.isEmpty()) {
+            throw new CareFieldException(problems);
+        }
+        return type;
     }
 
     private static void checkVetFields(RegisterRequest req) {
