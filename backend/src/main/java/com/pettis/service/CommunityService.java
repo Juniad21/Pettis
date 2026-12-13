@@ -49,6 +49,7 @@ public class CommunityService {
     private final CommunityMemberRepository members;
     private final CommunityThreadRepository threads;
     private final Supplier<Instant> clock;
+    private CommunityActivityListener activity = new CommunityActivityListener() {};
 
     @Autowired
     public CommunityService(CommunityRepository communities, CommunityMemberRepository members,
@@ -63,6 +64,11 @@ public class CommunityService {
         this.members = members;
         this.threads = threads;
         this.clock = clock;
+    }
+
+    /** Optional hook for the notification bar and the group chat (see CommunityActivityHub). */
+    public void setActivityListener(CommunityActivityListener listener) {
+        this.activity = listener == null ? new CommunityActivityListener() {} : listener;
     }
 
     // ---------- browse ----------
@@ -146,6 +152,11 @@ public class CommunityService {
         m.setRole(CommunityRole.MEMBER);
         m.setJoinedAt(clock.get());
         members.saveAndFlush(m);
+        try {
+            activity.memberJoined(c, user);
+        } catch (RuntimeException e) {
+            // a notification problem never blocks joining
+        }
         return toDetail(c, CommunityRole.MEMBER);
     }
 

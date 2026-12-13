@@ -27,3 +27,7 @@ npm-debug.log*
 Thumbs.db
 uploads/
 backend/seed/demo-users.local.json
+
+# Module 3 demo login (real address, never commit)
+backend/care-demo.local.properties
+care-demo.local.properties

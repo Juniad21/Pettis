@@ -316,7 +316,7 @@ public class PostService {
         Map<Long, List<MediaView>> mediaByPost = new HashMap<>();
         for (PostMedia m : media.findForPosts(ids)) {
             mediaByPost.computeIfAbsent(m.getPost().getId(), k -> new ArrayList<>())
-                    .add(new MediaView(m.getId(), m.getType(), m.getUrl(), m.getPosition()));
+                    .add(new MediaView(m.getId(), m.getType(), UploadUrls.current(m.getUrl()), m.getPosition()));
         }
         Map<Long, Long> likeCounts = new HashMap<>();
         Set<Long> likedByMe = new HashSet<>();

@@ -6,14 +6,18 @@ import {
   directionsUrl,
   formatDistance,
   formatRating,
+  osmDirectionsUrl,
+  osmPageUrl,
   safeHttpUrl,
   telHref,
 } from '@/lib/nearbyFormat';
 
-/** One result. Names and addresses are plain text; links are checked to be http(s), tel: or Google directions. */
+/** One result. Names and addresses are plain text; links are checked to be http(s), tel:, or OSM / Google directions. */
 export default function NearbyPlaceCard({ place, selected, saved, saving, onSelect, onToggleSave }) {
   const cat = categoryStyle(place.category);
   const directions = directionsUrl(place);
+  const osmDirections = osmDirectionsUrl(place);
+  const osmPage = osmPageUrl(place);
   const tel = telHref(place.phone);
   const website = safeHttpUrl(place.websiteUrl);
   const rating = formatRating(place.rating, place.ratingCount);
@@ -49,11 +53,6 @@ export default function NearbyPlaceCard({ place, selected, saved, saving, onSele
             </h3>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <span className={`badge ${cat.className}`}>{cat.label}</span>
-              {place.source === 'sample' && (
-                <span className="badge bg-slate-800 text-white" title="Fictional demo entry, not a real business">
-                  Sample
-                </span>
-              )}
               {place.openNow === true && <span className="badge bg-brand-700 text-white">Open now</span>}
               {place.openNow === false && <span className="badge bg-red-50 text-red-700">Closed</span>}
             </div>
@@ -123,9 +122,19 @@ export default function NearbyPlaceCard({ place, selected, saved, saving, onSele
       )}
 
       <div className="mt-3 flex flex-wrap gap-2">
+        {osmDirections && (
+          <a href={osmDirections} target="_blank" rel="noopener noreferrer" className="btn-outline !py-1.5 text-xs">
+            Directions (OpenStreetMap)
+          </a>
+        )}
         {directions && (
           <a href={directions} target="_blank" rel="noopener noreferrer" className="btn-outline !py-1.5 text-xs">
-            Directions
+            Directions (Google Maps)
+          </a>
+        )}
+        {osmPage && (
+          <a href={osmPage} target="_blank" rel="noopener noreferrer" className="btn-outline !py-1.5 text-xs">
+            View on OpenStreetMap
           </a>
         )}
         {tel && (

@@ -42,6 +42,46 @@ public class DirectMessage {
 
     private Instant readAt;
 
+    // ---------- messenger upgrade (all nullable, so existing rows keep working: null type = TEXT) ----------
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "message_type", length = 10)
+    private ChatMessageType messageType;
+
+    @Column(name = "sticker_key", length = 60)
+    private String stickerKey;
+
+    @Column(name = "media_url", length = 600)
+    private String mediaUrl;
+
+    @Column(name = "media_public_id", length = 255)
+    private String mediaPublicId;
+
+    @Column(name = "media_width")
+    private Integer mediaWidth;
+
+    @Column(name = "media_height")
+    private Integer mediaHeight;
+
+    /** Plain column (no foreign key): the message this one answers, in the same conversation. */
+    @Column(name = "reply_to_message_id")
+    private Long replyToMessageId;
+
+    /** Set when the recipient was online at send time or connected later ("Delivered"). */
+    @Column(name = "delivered_at")
+    private Instant deliveredAt;
+
+    @Column(name = "edited_at")
+    private Instant editedAt;
+
+    /** Unsend: the content is cleared and the row shows "This message was removed". */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
     @PrePersist
     void onCreate() {
         if (createdAt == null) {

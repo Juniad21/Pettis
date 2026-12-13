@@ -11,7 +11,8 @@ import org.springframework.web.bind.annotation.*;
 
 /**
  * Direct messages between pet owners (Module 2, Mashia). Login required. Not related to /api/assistant.
- * Clients poll (no websockets): GET .../messages?afterId= for new messages, GET /conversations for the list.
+ * New messages are pushed live over STOMP (/user/queue/messages) after they are saved; GET .../messages?afterId=
+ * stays as the polling fallback when the WebSocket cannot connect.
  */
 @RestController
 @RequestMapping("/api/messages")
@@ -75,5 +76,18 @@ public class MessagingController {
     @DeleteMapping("/block/{userId}")
     public BlockStatus unblock(@AuthenticationPrincipal User user, @PathVariable Long userId) {
         return messaging.unblock(user, userId);
+    }
+
+    /** Unsend your own message: the content is cleared and it shows as "This message was removed". */
+    @DeleteMapping("/messages/{messageId}")
+    public MessageView unsend(@AuthenticationPrincipal User user, @PathVariable Long messageId) {
+        return messaging.unsend(user, messageId);
+    }
+
+    /** One reaction per person: another emoji replaces it, the same emoji removes it. */
+    @PutMapping("/messages/{messageId}/reaction")
+    public MessageView react(@AuthenticationPrincipal User user, @PathVariable Long messageId,
+                             @Valid @RequestBody ReactionRequest req) {
+        return messaging.react(user, messageId, req);
     }
 }

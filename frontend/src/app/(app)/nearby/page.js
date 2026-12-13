@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { DEFAULT_CENTER, cardDomId } from '@/lib/nearbyFormat';
+import { DEFAULT_CENTER, OSM_BANNER, cardDomId, geocodeArea, isOsmSource } from '@/lib/nearbyFormat';
 import NearbyFilters from '@/components/nearby/NearbyFilters';
 import NearbyMap from '@/components/nearby/NearbyMap';
 import NearbyPlaceCard, { NearbyPlaceCardSkeleton } from '@/components/nearby/NearbyPlaceCard';
 import NearbySavedList from '@/components/nearby/NearbySavedList';
 
 const START_NOTE = 'Showing central Dhaka. Use your location to search near you.';
-const OSM_BANNER = 'Showing real places from OpenStreetMap (community data, may be incomplete, no ratings)';
 
 function round5(n) {
   return Math.round(n * 1e5) / 1e5;
@@ -21,6 +20,9 @@ export default function NearbyPage() {
   const [center, setCenter] = useState(DEFAULT_CENTER);
   const [locating, setLocating] = useState(false);
   const [locationNote, setLocationNote] = useState(START_NOTE);
+  const [areaText, setAreaText] = useState('');
+  const [areaBusy, setAreaBusy] = useState(false);
+  const [areaError, setAreaError] = useState('');
 
   const [filters, setFilters] = useState({
     q: '',
@@ -154,6 +156,28 @@ export default function NearbyPage() {
     }
   }
 
+  /** Typed area search: moves the search centre there (the results then follow). */
+  async function searchArea(e) {
+    e.preventDefault();
+    if (!areaText.trim() || areaBusy) return;
+    setAreaBusy(true);
+    setAreaError('');
+    try {
+      const found = await geocodeArea(areaText);
+      if (!found) {
+        setAreaError(`No place called "${areaText.trim()}" was found in Bangladesh.`);
+        return;
+      }
+      setCenter({ lat: found.lat, lng: found.lng });
+      setSelectedId(null);
+      setLocationNote(`Showing places around ${found.label}.`);
+    } catch (err) {
+      setAreaError(err.message || 'Area search is not available right now.');
+    } finally {
+      setAreaBusy(false);
+    }
+  }
+
   const select = useCallback((placeId, from) => {
     setSelectedId(placeId);
     if (from === 'map') {
@@ -248,6 +272,37 @@ export default function NearbyPage() {
               </button>
             ))}
           </div>
+          <form
+            onSubmit={searchArea}
+            className={`mb-2 flex flex-wrap items-center gap-2 lg:flex ${mobileView === 'map' ? 'flex' : 'hidden'}`}
+            role="search"
+            aria-label="Search an area on the map"
+          >
+            <label htmlFor="nearby-area" className="sr-only">
+              Area or address
+            </label>
+            <input
+              id="nearby-area"
+              className="input min-w-0 flex-1"
+              placeholder="Search an area, e.g. Dhanmondi 27"
+              value={areaText}
+              onChange={(e) => setAreaText(e.target.value)}
+              maxLength={120}
+            />
+            <button type="submit" className="btn-outline !py-2 text-sm" disabled={areaBusy || !areaText.trim()}>
+              {areaBusy ? 'Searching…' : 'Go'}
+            </button>
+            <button
+              type="button"
+              className="btn-outline !py-2 text-sm"
+              onClick={locateMe}
+              disabled={locating}
+              title="Use my GPS location"
+            >
+              {locating ? 'Locating…' : '📍 My location'}
+            </button>
+            {areaError && <p className="w-full rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-700">{areaError}</p>}
+          </form>
           <div
             className={`card h-72 overflow-hidden p-0 sm:h-80 lg:sticky lg:top-20 lg:block lg:h-[calc(100vh-7rem)] ${
               mobileView === 'map' ? 'block' : 'hidden'
@@ -258,7 +313,7 @@ export default function NearbyPage() {
           {result.source === 'GOOGLE' && tab === 'results' && (
             <p className="mt-1 text-right text-[10px] text-slate-400">Place data from Google</p>
           )}
-          {result.source === 'OPENSTREETMAP' && tab === 'results' && (
+          {isOsmSource(result.source) && tab === 'results' && (
             <p className="mt-1 text-right text-[10px] text-slate-400">Place data © OpenStreetMap contributors</p>
           )}
         </div>
@@ -271,7 +326,7 @@ export default function NearbyPage() {
             locating={locating}
             onUseLocation={locateMe}
             locationNote={locationNote}
-            ratingsUnavailable={result.source === 'OPENSTREETMAP'}
+            ratingsUnavailable={isOsmSource(result.source)}
           />
 
           <div className="flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Results or saved places">
@@ -283,14 +338,14 @@ export default function NearbyPage() {
 
           {tab === 'results' ? (
             <section aria-label="Nearby places" aria-busy={loading}>
-              {result.source === 'OPENSTREETMAP' && !loading && (
+              {isOsmSource(result.source) && !loading && (
                 <p role="status" className="mb-3 rounded-lg bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800">
                   {result.notice || OSM_BANNER}
                 </p>
               )}
-              {result.source === 'SAMPLE' && result.notice && !loading && (
+              {result.source === 'NONE' && !loading && (
                 <p role="status" className="mb-3 rounded-lg bg-sun-50 px-3 py-2 text-xs font-semibold text-sun-600">
-                  {result.notice}
+                  {result.notice || 'Live place data is not available right now. Please try again in a minute.'}
                 </p>
               )}
               {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
@@ -309,8 +364,9 @@ export default function NearbyPage() {
                     </span>
                     <h3 className="text-base font-bold text-slate-800">No places found</h3>
                     <p className="max-w-xs text-sm text-slate-500">
-                      Try a bigger radius, another category or fewer filters.
-                      {result.source === 'SAMPLE' && ' The sample directory only covers central Dhaka.'}
+                      {result.source === 'NONE'
+                        ? 'No place data could be loaded. Please try again in a minute.'
+                        : 'Try a bigger radius, another category or fewer filters. OpenStreetMap is community data, so some places may be missing.'}
                     </p>
                   </div>
                 )

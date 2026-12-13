@@ -6,16 +6,14 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Fills nearby_sample_places with the fictional demo entries from {@link NearbySampleData} on startup, only when
- * the table is empty, so running it twice never duplicates anything. A seeding problem is logged and never
- * stops the app.
+ * Fills nearby_sample_places with the fictional demo entries from {@link NearbySampleData}, only when the table is
+ * empty. No longer a Spring bean: sample places are not served any more (the Nearby map uses real OpenStreetMap
+ * places), so it does not run at startup. The class and the table are kept so existing rows are untouched.
  */
-@Component
 public class NearbySampleSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(NearbySampleSeeder.class);

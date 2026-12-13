@@ -17,16 +17,16 @@ import com.pettis.dto.NearbyDtos.NearbySearchResponse;
 import com.pettis.exception.ApiException;
 import com.pettis.exception.NearbyFieldException;
 import com.pettis.model.NearbyCategory;
-import com.pettis.model.NearbySamplePlace;
+import com.pettis.model.NearbyRealPlace;
 import com.pettis.model.NearbySavedPlace;
 import com.pettis.model.User;
-import com.pettis.repository.NearbySamplePlaceRepository;
+import com.pettis.repository.NearbyRealPlaceRepository;
 import com.pettis.repository.NearbySavedPlaceRepository;
 import com.pettis.service.GooglePlacesService;
 import com.pettis.service.GooglePlacesService.PlacesException;
 import com.pettis.service.NearbyPlaceService;
 import com.pettis.service.NearbyRateLimiter;
-import com.pettis.service.NearbySampleData;
+import com.pettis.service.NearbyRealPlaceImporter;
 import com.pettis.service.NearbySampleSeeder;
 import com.pettis.service.OverpassService;
 import com.pettis.service.OverpassService.OverpassException;
@@ -38,7 +38,6 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -47,6 +46,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
 
 /**
  * Nearby Services Map (Module 2, Anik) unit tests - plain JUnit, no Spring context, no database. Repositories are
@@ -57,7 +57,7 @@ class NearbyUnitTests {
     /** Obviously fake key; tests check it never shows up in a URL or a message. */
     private static final String FAKE_KEY = "AIza-FAKE-nearby-key-0000";
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** Central Dhaka, where the sample directory lives. */
+    /** Central Dhaka, where the stored test places are. */
     private static final double LAT = 23.8103;
     private static final double LNG = 90.4125;
 
@@ -151,26 +151,29 @@ class NearbyUnitTests {
         assertEquals(d, NearbyPlaceService.haversineKm(23.7925, 90.4078, 23.7465, 90.3760), 1e-9);
     }
 
-    // ---------- Sample fallback ----------
+    // ---------- Stored real places (last fallback) ----------
 
     @Test
-    void sampleFallbackWhenNoKeyIsSet() {
+    void storedRealPlacesWhenNoKeyAndOverpassIsOff() {
         Fixture f = new Fixture(new GooglePlacesService(props(""), Instant::now));
 
         NearbySearchResponse r = f.service.search(LAT, LNG, 30.0, null, null, null, null, null);
 
-        assertEquals("SAMPLE", r.source());
+        assertEquals(NearbyPlaceService.SOURCE_STORED, r.source());
         assertFalse(r.placesConfigured());
-        assertNotNull(r.notice());
-        assertTrue(r.notice().toLowerCase().contains("sample data"));
-        assertEquals(NearbySampleData.ENTRIES.size(), r.places().size());
-        assertTrue(r.places().stream().allMatch(p -> "sample".equals(p.source())));
-        assertTrue(r.places().stream().allMatch(p -> p.placeId().startsWith("sample-")));
+        assertTrue(r.notice().startsWith(OSM_BANNER));
+        assertTrue(r.notice().contains("copy saved on the server"));
+        assertEquals(f.stored.size(), r.places().size());
+        assertTrue(r.places().stream().allMatch(p -> "openstreetmap".equals(p.source())));
+        assertTrue(r.places().stream().allMatch(p -> p.placeId().startsWith("osm-")));
+        assertTrue(r.places().stream().allMatch(p -> p.rating() == null && p.openNow() == null),
+                "never an invented rating or open-now");
         assertTrue(r.places().stream().allMatch(p -> p.distanceKm() != null));
+        assertEquals("https://www.openstreetmap.org/node/9001", r.places().get(0).mapsUrl());
     }
 
     @Test
-    void sampleFallbackWhenGoogleFails() {
+    void storedFallbackWhenGoogleFails() {
         AtomicInteger calls = new AtomicInteger();
         GooglePlacesService failing = new GooglePlacesService(props(FAKE_KEY), Instant::now) {
             @Override
@@ -184,13 +187,23 @@ class NearbyUnitTests {
         NearbySearchResponse r = f.service.search(LAT, LNG, 30.0, "VET_CLINIC", null, null, null, null);
 
         assertEquals(1, calls.get());
-        assertEquals("SAMPLE", r.source());
+        assertEquals(NearbyPlaceService.SOURCE_STORED, r.source());
         assertTrue(r.placesConfigured());
-        assertTrue(r.notice().contains("Live data unavailable"));
         assertTrue(r.notice().contains("quota"));
         assertFalse(r.notice().contains(FAKE_KEY));
-        assertEquals(3, r.places().size());
-        assertTrue(r.places().stream().allMatch(p -> p.category() == NearbyCategory.VET_CLINIC));
+        assertEquals(List.of("osm-node-9001"), ids(r.places()));
+    }
+
+    @Test
+    void nothingAvailableGivesAnEmptyListNotSamples() {
+        Fixture f = new Fixture(new GooglePlacesService(props(""), Instant::now));
+        f.stored.clear();
+
+        NearbySearchResponse r = f.service.search(LAT, LNG, 30.0, null, null, null, null, null);
+
+        assertEquals(NearbyPlaceService.SOURCE_NONE, r.source());
+        assertTrue(r.places().isEmpty());
+        assertTrue(r.notice().contains("not available"));
     }
 
     @Test
@@ -218,36 +231,29 @@ class NearbyUnitTests {
         Fixture f = new Fixture(new GooglePlacesService(props(""), Instant::now));
 
         NearbySearchResponse stores = f.service.search(LAT, LNG, 30.0, "PET_STORE", null, null, null, null);
-        assertEquals(3, stores.places().size());
-        assertTrue(stores.places().stream().allMatch(p -> p.category() == NearbyCategory.PET_STORE));
+        assertEquals(List.of("osm-way-9002"), ids(stores.places()));
 
-        NearbySearchResponse near = f.service.search(23.7465, 90.3760, 1.0, null, null, null, null, null);
-        assertEquals(1, near.places().size(), "only the Dhanmondi clinic is within 1 km of Dhanmondi");
-        assertEquals("Sample Vet Clinic 1 (demo data)", near.places().get(0).name());
+        NearbySearchResponse hospitals = f.service.search(LAT, LNG, 30.0, "PET_HOSPITAL", null, null, null, null);
+        assertEquals(List.of("osm-node-9003"), ids(hospitals.places()));
 
-        NearbySearchResponse all = f.service.search(LAT, LNG, 30.0, null, null, null, null, null);
-        NearbySearchResponse fiveKm = f.service.search(LAT, LNG, 5.0, null, null, null, null, null);
-        assertTrue(fiveKm.places().size() < all.places().size());
-        assertTrue(fiveKm.places().stream().allMatch(p -> p.distanceKm() <= 5.0));
+        NearbySearchResponse near = f.service.search(LAT, LNG, 1.0, null, null, null, null, null);
+        assertEquals(List.of("osm-node-9001"), ids(near.places()), "only one stored place is within 1 km");
 
-        NearbySearchResponse text = f.service.search(LAT, LNG, 30.0, null, "grooming", null, null, null);
-        assertEquals(2, text.places().size());
-        NearbySearchResponse byArea = f.service.search(LAT, LNG, 30.0, null, "uttara", null, null, null);
-        assertEquals(1, byArea.places().size());
+        NearbySearchResponse text = f.service.search(LAT, LNG, 30.0, null, "gulshan", null, null, null);
+        assertEquals(List.of("osm-way-9002"), ids(text.places()), "free text matches the address");
 
+        // OpenStreetMap has no ratings: the filter is skipped (with a notice) instead of hiding every place
         NearbySearchResponse rated = f.service.search(LAT, LNG, 30.0, null, null, null, 4.0, null);
-        assertTrue(rated.places().isEmpty(), "sample places have no ratings");
-        assertTrue(rated.notice().contains("no ratings"));
+        assertEquals(f.stored.size(), rated.places().size());
+        assertTrue(rated.notice().contains("minimum rating filter is not applied"));
     }
 
     @Test
-    void openNowUsesSampleHours() {
-        // 03:00 in Dhaka: only the two 24-hour hospitals are open
-        Instant threeAm = Instant.parse("2026-01-01T21:00:00Z");
-        Fixture f = new Fixture(new GooglePlacesService(props(""), Instant::now), () -> threeAm);
+    void openNowHidesPlacesWithUnknownHours() {
+        Fixture f = new Fixture(new GooglePlacesService(props(""), Instant::now));
         NearbySearchResponse r = f.service.search(LAT, LNG, 30.0, null, null, true, null, null);
-        assertEquals(2, r.places().size());
-        assertTrue(r.places().stream().allMatch(p -> p.category() == NearbyCategory.PET_HOSPITAL));
+        assertTrue(r.places().isEmpty(), "open-now is never guessed from the hours text");
+        assertTrue(r.notice().contains("Opening status is not known"));
     }
 
     @Test
@@ -362,9 +368,9 @@ class NearbyUnitTests {
                 assertFalse(e.getMessage().contains(FAKE_KEY));
                 assertEquals(GooglePlacesService.messageForStatus(status), e.getMessage());
 
-                // Through NearbyPlaceService it is sample data and a notice, never an exception
+                // Through NearbyPlaceService it is the stored places and a notice, never an exception
                 NearbySearchResponse r = new Fixture(google).service.search(LAT, LNG, 5.0, null, null, null, null, null);
-                assertEquals("SAMPLE", r.source());
+                assertEquals(NearbyPlaceService.SOURCE_STORED, r.source());
                 assertFalse(r.notice().contains(FAKE_KEY));
             } finally {
                 server.stop(0);
@@ -384,15 +390,15 @@ class NearbyUnitTests {
     @Test
     void favoritesAreIdempotentAndScopedToTheUser() {
         Fixture f = new Fixture(new GooglePlacesService(props(""), Instant::now));
-        String sampleId = "sample-1";
+        String osmId = "osm-node-9001";
 
         NearbyFavoriteResponse a1 = f.service.addFavorite(f.alice,
-                new NearbyFavoriteRequest(sampleId, "Sample Vet Clinic 1 (demo data)", NearbyCategory.VET_CLINIC));
+                new NearbyFavoriteRequest(osmId, "Stored Vet", NearbyCategory.VET_CLINIC));
         NearbyFavoriteResponse a2 = f.service.addFavorite(f.alice,
-                new NearbyFavoriteRequest(sampleId, "Renamed", NearbyCategory.VET_CLINIC));
+                new NearbyFavoriteRequest(osmId, "Renamed", NearbyCategory.VET_CLINIC));
         assertEquals(1, f.saved.size(), "saving twice keeps one row");
         assertEquals(a1.placeId(), a2.placeId());
-        assertEquals("Sample Vet Clinic 1 (demo data)", a2.name());
+        assertEquals("Stored Vet", a2.name());
 
         // A Google place while Google is not configured: kept with its saved name, details unavailable
         f.service.addFavorite(f.alice, new NearbyFavoriteRequest("ChIJ_saved", "My vet", NearbyCategory.VET_CLINIC));
@@ -403,21 +409,21 @@ class NearbyUnitTests {
         assertFalse(google.detailsAvailable());
         assertNull(google.place());
         assertEquals("My vet", google.name());
-        NearbyFavoriteResponse sample = alice.stream().filter(x -> x.placeId().equals(sampleId)).findFirst().orElseThrow();
-        assertTrue(sample.detailsAvailable());
-        assertNotNull(sample.place().distanceKm());
+        NearbyFavoriteResponse osm = alice.stream().filter(x -> x.placeId().equals(osmId)).findFirst().orElseThrow();
+        assertTrue(osm.detailsAvailable(), "the stored copy answers when Overpass is off");
+        assertNotNull(osm.place().distanceKm());
 
         assertTrue(f.service.favorites(f.bob, null, null).isEmpty(), "Bob does not see Alice's favorites");
-        f.service.removeFavorite(f.bob, sampleId); // not Bob's: nothing happens
+        f.service.removeFavorite(f.bob, osmId); // not Bob's: nothing happens
         assertEquals(2, f.saved.size());
 
-        f.service.removeFavorite(f.alice, sampleId);
-        f.service.removeFavorite(f.alice, sampleId); // idempotent
+        f.service.removeFavorite(f.alice, osmId);
+        f.service.removeFavorite(f.alice, osmId); // idempotent
         assertEquals(1, f.service.favorites(f.alice, null, null).size());
 
-        ApiException unknown = assertThrows(ApiException.class, () -> f.service.addFavorite(f.alice,
-                new NearbyFavoriteRequest("sample-999", "Nope", NearbyCategory.OTHER)));
-        assertEquals(HttpStatus.NOT_FOUND, unknown.getStatus());
+        ApiException sample = assertThrows(ApiException.class, () -> f.service.addFavorite(f.alice,
+                new NearbyFavoriteRequest("sample-1", "Old sample", NearbyCategory.OTHER)));
+        assertEquals(HttpStatus.NOT_FOUND, sample.getStatus(), "sample places cannot be saved any more");
         assertThrows(NearbyFieldException.class, () -> f.service.removeFavorite(f.alice, "../etc"));
     }
 
@@ -434,17 +440,53 @@ class NearbyUnitTests {
         Fixture f = new Fixture(down);
         f.service.addFavorite(f.alice, new NearbyFavoriteRequest("ChIJ_one", "One", NearbyCategory.VET_CLINIC));
         f.service.addFavorite(f.alice, new NearbyFavoriteRequest("ChIJ_two", "Two", NearbyCategory.PET_STORE));
-        f.service.addFavorite(f.alice, new NearbyFavoriteRequest("sample-2", "Sample 2", NearbyCategory.VET_CLINIC));
+        f.service.addFavorite(f.alice, new NearbyFavoriteRequest("osm-way-9002", "Shop", NearbyCategory.PET_STORE));
 
         List<NearbyFavoriteResponse> list = f.service.favorites(f.alice, null, null);
         assertEquals(3, list.size());
         assertEquals(1, detailCalls.get(), "after one failure Google is not asked again in the same request");
         assertEquals(2, list.stream().filter(x -> !x.detailsAvailable()).count());
-        assertTrue(list.stream().anyMatch(x -> x.placeId().equals("sample-2") && x.detailsAvailable()));
+        assertTrue(list.stream().anyMatch(x -> x.placeId().equals("osm-way-9002") && x.detailsAvailable()));
 
         ApiException details = assertThrows(ApiException.class, () -> f.service.details(f.alice, "ChIJ_one"));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, details.getStatus());
-        assertEquals("sample-2", f.service.details(f.alice, "sample-2").placeId());
+        assertEquals("Stored Pet Shop", f.service.details(f.alice, "osm-way-9002").name());
+    }
+
+    @Test
+    void samplePlacesAreNeverReturned() {
+        Fixture f = new Fixture(new GooglePlacesService(props(""), Instant::now));
+
+        // Not in any search result, from any source
+        for (String category : new String[] {null, "VET_CLINIC", "PET_HOSPITAL", "PET_STORE", "GROOMING"}) {
+            NearbySearchResponse r = f.service.search(LAT, LNG, 30.0, category, null, null, null, null);
+            assertTrue(r.places().stream().noneMatch(p -> p.placeId().startsWith("sample-")
+                    || "sample".equals(p.source()) || p.name().contains("(demo data)")));
+            assertFalse("SAMPLE".equals(r.source()));
+            assertTrue(r.notice() == null || !r.notice().toLowerCase().contains("sample"));
+        }
+
+        // Details of an old sample id: 404
+        ApiException e = assertThrows(ApiException.class, () -> f.service.details(f.alice, "sample-1"));
+        assertEquals(HttpStatus.NOT_FOUND, e.getStatus());
+
+        // An old saved sample favorite is still listed by name (and can be removed), without details
+        NearbySavedPlace old = new NearbySavedPlace();
+        old.setUser(f.alice);
+        old.setPlaceId("sample-3");
+        old.setName("Old sample");
+        old.setCategory(NearbyCategory.VET_CLINIC);
+        f.saved.add(old);
+        old.setId(1L);
+        old.setCreatedAt(Instant.now());
+        NearbyFavoriteResponse listed = f.service.favorites(f.alice, null, null).get(0);
+        assertEquals("Old sample", listed.name());
+        assertFalse(listed.detailsAvailable());
+        f.service.removeFavorite(f.alice, "sample-3");
+        assertTrue(f.saved.isEmpty());
+
+        // The sample seeder no longer runs at startup (it is not a Spring bean); its rows are kept, not deleted
+        assertNull(NearbySampleSeeder.class.getAnnotation(Component.class));
     }
 
     // ---------- Rate limit ----------
@@ -464,21 +506,6 @@ class NearbyUnitTests {
 
         now.set(now.get().plus(Duration.ofSeconds(61)));
         limiter.check(1L); // the window moved on
-    }
-
-    // ---------- Seeder ----------
-
-    @Test
-    void sampleDataIsClearlyFictional() {
-        assertTrue(NearbySampleData.ENTRIES.size() >= 10);
-        for (NearbySampleData.Entry e : NearbySampleData.ENTRIES) {
-            assertTrue(e.name().contains("(demo data)"), e.name());
-            assertTrue(e.phone() == null || e.phone().startsWith("+000"), e.name());
-        }
-        for (NearbyCategory c : NearbyCategory.values()) {
-            assertTrue(NearbySampleData.ENTRIES.stream().anyMatch(e -> e.category() == c), c.name());
-        }
-        assertEquals(NearbySampleData.ENTRIES.size(), NearbySampleSeeder.build().size());
     }
 
     // ---------- OpenStreetMap (Overpass) ----------
@@ -503,8 +530,7 @@ class NearbyUnitTests {
               {"type":"node","id":1001,"lat":23.8110,"lon":90.4130,"tags":{"amenity":"veterinary","name":"Duplicate"}}
             ]}""";
 
-    private static final String OSM_BANNER =
-            "Showing real places from OpenStreetMap (community data, may be incomplete, no ratings)";
+    private static final String OSM_BANNER = "Real places from OpenStreetMap (community data, may be incomplete)";
 
     @Test
     void overpassMapsElementsToPlaces() throws Exception {
@@ -566,8 +592,9 @@ class NearbyUnitTests {
         }
         assertTrue(all.stream().allMatch(p -> p.distanceKm() != null && p.distanceKm() <= 5));
 
-        // Query shape: nodes and ways, every pet tag, around the rounded point, with way centres
+        // Query shape: nodes, ways and relations, every pet tag, around the rounded point, with centres
         String q = osm.queries.get(0);
+        assertTrue(q.contains("relation[\"amenity\"=\"veterinary\"](around:5200,23.810000,90.41"));
         assertTrue(q.startsWith("[out:json][timeout:8];"));
         assertTrue(q.contains("node[\"amenity\"=\"veterinary\"](around:5200,23.810000,90.41"));
         assertTrue(q.contains("way[\"shop\"=\"pet\"](around:5200,23.810000,90.41"));
@@ -579,10 +606,11 @@ class NearbyUnitTests {
         assertEquals(List.of("osm-way-2002"), ids(stores));
         assertFalse(osm.queries.get(1).contains("veterinary"), "only the category's tags are asked for");
 
-        // Pet hospitals have no OpenStreetMap tag: empty, and no request is made
+        // Pet hospitals have no tag of their own: veterinary places are asked for and only "... hospital" kept
         int before = osm.queries.size();
-        assertTrue(osm.search(LAT, LNG, 5, NearbyCategory.PET_HOSPITAL).isEmpty());
-        assertEquals(before, osm.queries.size());
+        assertTrue(osm.search(LAT, LNG, 5, NearbyCategory.PET_HOSPITAL).isEmpty(), "no vet here is a hospital");
+        assertEquals(before + 1, osm.queries.size());
+        assertTrue(osm.queries.get(before).contains("veterinary") && !osm.queries.get(before).contains("shop"));
     }
 
     @Test
@@ -623,7 +651,7 @@ class NearbyUnitTests {
     }
 
     @Test
-    void providerOrderIsGoogleThenOpenStreetMapThenSample() throws Exception {
+    void providerOrderIsGoogleThenOpenStreetMapThenStoredPlaces() throws Exception {
         List<NearbyPlaceItem> live = GooglePlacesService.parse(JSON.readTree(NORMAL_RESPONSE), NearbyCategory.VET_CLINIC);
         GooglePlacesService googleOk = new GooglePlacesService(props(FAKE_KEY), Instant::now) {
             @Override
@@ -674,22 +702,24 @@ class NearbyUnitTests {
         assertTrue(r.notice().contains("quota"));
         assertFalse(r.notice().contains(FAKE_KEY));
 
-        // 4. Google and Overpass both fail: sample data, never an exception
+        // 4. Google and Overpass both fail: the stored real places, never an exception
         r = new Fixture(googleDown, osmDown).service.search(LAT, LNG, 5.0, null, null, null, null, null);
-        assertEquals("SAMPLE", r.source());
-        assertTrue(r.notice().contains("Live data unavailable"));
+        assertEquals(NearbyPlaceService.SOURCE_STORED, r.source());
+        assertTrue(r.notice().startsWith(OSM_BANNER));
         assertTrue(r.notice().contains("quota") && r.notice().contains("did not respond"));
-        assertTrue(r.places().stream().allMatch(p -> p.placeId().startsWith("sample-")));
+        assertTrue(r.places().stream().allMatch(p -> p.placeId().startsWith("osm-")));
 
-        // 5. No key and Overpass fails: sample data with the Overpass problem
+        // 5. No key and Overpass fails: stored places with the Overpass problem
         r = new Fixture(noKey, osmDown).service.search(LAT, LNG, 5.0, null, null, null, null, null);
-        assertEquals("SAMPLE", r.source());
+        assertEquals(NearbyPlaceService.SOURCE_STORED, r.source());
         assertTrue(r.notice().contains("did not respond"));
 
-        // 6. No key and Overpass turned off: the original sample notice
-        r = new Fixture(noKey).service.search(LAT, LNG, 5.0, null, null, null, null, null);
-        assertEquals("SAMPLE", r.source());
-        assertTrue(r.notice().contains("sample data"));
+        // 6. Everything down and nothing stored: an empty list and a notice (never sample data)
+        Fixture empty = new Fixture(googleDown, osmDown);
+        empty.stored.clear();
+        r = empty.service.search(LAT, LNG, 5.0, null, null, null, null, null);
+        assertEquals(NearbyPlaceService.SOURCE_NONE, r.source());
+        assertTrue(r.places().isEmpty());
     }
 
     @Test
@@ -725,7 +755,7 @@ class NearbyUnitTests {
             ok.stop(0);
         }
 
-        // HTTP errors become readable OverpassExceptions, and the search falls back to sample data
+        // HTTP errors become readable OverpassExceptions, and the search falls back to the stored places
         for (int status : new int[] {429, 504}) {
             HttpServer server = fakeServer(status, "<html>busy</html>", new AtomicInteger(), new AtomicReference<>(),
                     new AtomicReference<>(), new AtomicReference<>(), new AtomicReference<>());
@@ -736,7 +766,7 @@ class NearbyUnitTests {
 
                 NearbySearchResponse r = new Fixture(new GooglePlacesService(props(""), Instant::now), osm)
                         .service.search(LAT, LNG, 5.0, null, null, null, null, null);
-                assertEquals("SAMPLE", r.source());
+                assertEquals(NearbyPlaceService.SOURCE_STORED, r.source());
                 assertTrue(r.notice().contains(OverpassService.messageForStatus(status)));
             } finally {
                 server.stop(0);
@@ -780,17 +810,130 @@ class NearbyUnitTests {
         assertEquals("Corner Pet Shop", shop.name());
         assertEquals(NearbyCategory.PET_STORE, shop.category());
 
-        // Overpass down: the favorite is still listed with its saved name, details are unavailable
+        // Overpass down and no stored copy: the favorite is still listed with its saved name, no details
         FakeOverpass down = new FakeOverpass(query -> {
             throw new OverpassException("OpenStreetMap (Overpass) did not respond in time");
         }, Instant::now);
         Fixture g = new Fixture(new GooglePlacesService(props(""), Instant::now), down);
+        g.stored.clear();
         g.service.addFavorite(g.alice, new NearbyFavoriteRequest("osm-node-1001", "My vet", NearbyCategory.VET_CLINIC));
         List<NearbyFavoriteResponse> offline = g.service.favorites(g.alice, LAT, LNG);
         assertEquals("My vet", offline.get(0).name());
         assertFalse(offline.get(0).detailsAvailable());
         ApiException e = assertThrows(ApiException.class, () -> g.service.details(g.alice, "osm-node-1001"));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, e.getStatus());
+    }
+
+    @Test
+    void veterinaryPlacesNamedHospitalArePetHospitals() throws Exception {
+        List<NearbyPlaceItem> items = OverpassService.parse(JSON.readTree("""
+                {"elements":[
+                  {"type":"node","id":1,"lat":23.8,"lon":90.4,"tags":{"amenity":"veterinary","name":"City Pet Hospital"}},
+                  {"type":"relation","id":2,"center":{"lat":23.81,"lon":90.41},
+                   "tags":{"amenity":"veterinary","name":"Paws Clinic"}},
+                  {"type":"node","id":3,"lat":23.8,"lon":90.4,"tags":{"shop":"pet","name":"Hospital Road Pet Shop"}}
+                ]}"""));
+        assertEquals(NearbyCategory.PET_HOSPITAL, items.get(0).category());
+        assertEquals(NearbyCategory.VET_CLINIC, items.get(1).category());
+        assertEquals("osm-relation-2", items.get(1).placeId(), "relations use their centre");
+        assertEquals(NearbyCategory.PET_STORE, items.get(2).category(), "only veterinary places become hospitals");
+    }
+
+    // ---------- Importer (Greater Dhaka, one-time, seeder path only) ----------
+
+    /** Importer with the network replaced; records queries and never sleeps. */
+    private static class FakeImporter extends NearbyRealPlaceImporter {
+        final List<String> queries = new ArrayList<>();
+        int pauses;
+        final java.util.function.Function<String, String> answer;
+
+        FakeImporter(NearbyRealPlaceRepository repo, java.util.function.Function<String, String> answer) {
+            super(new NearbyProperties(), repo, () -> Instant.parse("2026-12-08T00:00:00Z"));
+            this.answer = answer;
+        }
+
+        @Override
+        protected String fetch(String query) {
+            queries.add(query);
+            return answer.apply(query);
+        }
+
+        @Override
+        protected void pause(long millis) {
+            pauses++;
+        }
+    }
+
+    private static NearbyRealPlaceRepository realPlaceRepo(List<NearbyRealPlace> rows) {
+        return fake(NearbyRealPlaceRepository.class, (name, args) -> switch (name) {
+            case "findByOsmId" -> rows.stream().filter(r -> r.getOsmId().equals(args[0])).findFirst();
+            case "save" -> {
+                NearbyRealPlace r = (NearbyRealPlace) args[0];
+                if (r.getId() == null) {
+                    r.setId((long) rows.size() + 1);
+                    rows.add(r);
+                }
+                yield r;
+            }
+            case "countByCategory" -> rows.stream().filter(r -> r.getCategory() == args[0]).count();
+            default -> throw new UnsupportedOperationException(name);
+        });
+    }
+
+    @Test
+    void importerTilesCoverGreaterDhaka() {
+        List<NearbyRealPlaceImporter.Tile> tiles = NearbyRealPlaceImporter.tiles();
+        assertTrue(tiles.size() >= 4 && tiles.size() <= 6);
+        assertEquals(23.65, tiles.stream().mapToDouble(NearbyRealPlaceImporter.Tile::south).min().orElseThrow());
+        assertEquals(90.30, tiles.stream().mapToDouble(NearbyRealPlaceImporter.Tile::west).min().orElseThrow());
+        assertEquals(23.90, tiles.stream().mapToDouble(NearbyRealPlaceImporter.Tile::north).max().orElseThrow());
+        assertEquals(90.50, tiles.stream().mapToDouble(NearbyRealPlaceImporter.Tile::east).max().orElseThrow());
+
+        String q = OverpassService.boxQuery(23.65, 90.30, 23.775, 90.3667, 60);
+        assertTrue(q.startsWith("[out:json][timeout:60];"));
+        assertTrue(q.contains("node[\"amenity\"=\"veterinary\"](23.6500,90.3000,23.7750,90.3667);"));
+        assertTrue(q.contains("relation[\"shop\"=\"pet\"]"));
+        assertTrue(q.endsWith("out tags center;"));
+    }
+
+    @Test
+    void importerUpsertsByOsmIdSkipsUnnamedAndSurvivesFailures() {
+        List<NearbyRealPlace> rows = new ArrayList<>();
+        AtomicInteger call = new AtomicInteger();
+        FakeImporter importer = new FakeImporter(realPlaceRepo(rows), query -> {
+            if (call.incrementAndGet() == 2) {
+                throw new IllegalStateException("tile timed out");
+            }
+            return OVERPASS_RESPONSE;
+        });
+
+        NearbyRealPlaceImporter.ImportResult first = importer.importGreaterDhaka();
+        assertEquals(NearbyRealPlaceImporter.tiles().size(), importer.queries.size(), "one request per tile");
+        assertEquals(importer.queries.size() - 1, importer.pauses, "a pause between requests");
+        assertEquals(1, first.tilesFailed());
+        assertEquals(5, first.created(), "the unnamed groomer is skipped, duplicates are one row");
+        assertEquals(5, rows.size());
+        assertTrue(rows.stream().noneMatch(r -> r.getName().equals(OverpassService.UNNAMED)));
+        NearbyRealPlace vet = rows.stream().filter(r -> r.getOsmId().equals("osm-node-1001")).findFirst().orElseThrow();
+        assertEquals("Real Paws Vet", vet.getName());
+        assertEquals("Sa-Th 09:00-21:00", vet.getOpeningHours());
+        assertEquals("OPENSTREETMAP", vet.getSource());
+        assertEquals(2L, first.byCategory().get(NearbyCategory.VET_CLINIC), "both vets, the far one too");
+
+        // Running again: nothing new, nothing duplicated
+        NearbyRealPlaceImporter.ImportResult second = importer.importGreaterDhaka();
+        assertEquals(0, second.created());
+        assertEquals(0, second.updated());
+        assertEquals(5, rows.size());
+
+        // Every tile failing: no exception, nothing written
+        List<NearbyRealPlace> none = new ArrayList<>();
+        FakeImporter broken = new FakeImporter(realPlaceRepo(none), query -> {
+            throw new IllegalStateException("down");
+        });
+        NearbyRealPlaceImporter.ImportResult failed = broken.importGreaterDhaka();
+        assertEquals(failed.tiles(), failed.tilesFailed());
+        assertTrue(none.isEmpty());
     }
 
     // ---------- Helpers ----------
@@ -807,7 +950,7 @@ class NearbyUnitTests {
         return p;
     }
 
-    /** OpenStreetMap turned off (nearby.overpass.enabled=false): search goes Google -> sample as before. */
+    /** OpenStreetMap turned off (nearby.overpass.enabled=false): search goes Google -> stored places. */
     private static OverpassService overpassOff() {
         NearbyProperties p = new NearbyProperties();
         p.getOverpass().setEnabled(false);
@@ -902,39 +1045,46 @@ class NearbyUnitTests {
                 });
     }
 
-    /** In-memory repositories with the seeded sample directory and two users. */
+    /** A stored real place (test data only; the real table is filled from OpenStreetMap by the importer). */
+    private static NearbyRealPlace stored(long id, String osmId, String name, NearbyCategory c, double lat, double lng,
+                                          String address) {
+        NearbyRealPlace p = new NearbyRealPlace();
+        p.setId(id);
+        p.setOsmId(osmId);
+        p.setName(name);
+        p.setCategory(c);
+        p.setLatitude(lat);
+        p.setLongitude(lng);
+        p.setAddress(address);
+        p.setFetchedAt(Instant.parse("2026-12-01T00:00:00Z"));
+        return p;
+    }
+
+    /** In-memory repositories with three stored real places and two users. */
     private static class Fixture {
-        final List<NearbySamplePlace> samples = new ArrayList<>();
+        final List<NearbyRealPlace> stored = new ArrayList<>(List.of(
+                stored(1, "osm-node-9001", "Stored Vet", NearbyCategory.VET_CLINIC, 23.8110, 90.4130, "Road 5, Dhaka"),
+                stored(2, "osm-way-9002", "Stored Pet Shop", NearbyCategory.PET_STORE, 23.7925, 90.4078,
+                        "Gulshan Avenue, Dhaka"),
+                stored(3, "osm-node-9003", "Stored Animal Hospital", NearbyCategory.PET_HOSPITAL, 23.7465, 90.3760,
+                        "Dhanmondi, Dhaka")));
         final List<NearbySavedPlace> saved = new ArrayList<>();
         final User alice = user(1L, "alice@example.com");
         final User bob = user(2L, "bob@example.com");
         final NearbyPlaceService service;
 
         Fixture(GooglePlacesService google) {
-            // Noon in Dhaka by default
-            this(google, () -> Instant.parse("2026-01-01T06:00:00Z"));
-        }
-
-        Fixture(GooglePlacesService google, java.util.function.Supplier<Instant> clock) {
-            // OpenStreetMap off by default, so the older tests see Google -> sample exactly as before
-            this(google, overpassOff(), clock);
+            // OpenStreetMap off by default, so these tests see Google -> stored places
+            this(google, overpassOff());
         }
 
         Fixture(GooglePlacesService google, OverpassService overpass) {
-            this(google, overpass, () -> Instant.parse("2026-01-01T06:00:00Z"));
-        }
-
-        Fixture(GooglePlacesService google, OverpassService overpass, java.util.function.Supplier<Instant> clock) {
-            long id = 1;
-            for (NearbySamplePlace s : NearbySampleSeeder.build()) {
-                s.setId(id++);
-                samples.add(s);
-            }
-            NearbySamplePlaceRepository sampleRepo = fake(NearbySamplePlaceRepository.class, (name, args) ->
+            NearbyRealPlaceRepository storedRepo = fake(NearbyRealPlaceRepository.class, (name, args) ->
                     switch (name) {
-                        case "findAll" -> List.copyOf(samples);
-                        case "findById" -> samples.stream().filter(s -> s.getId().equals(args[0])).findFirst();
-                        case "count" -> (long) samples.size();
+                        case "findInBox" -> stored.stream().filter(p -> inBox(p, args)).toList();
+                        case "findInBoxAndCategory" -> stored.stream()
+                                .filter(p -> inBox(p, args) && p.getCategory() == args[4]).toList();
+                        case "findByOsmId" -> stored.stream().filter(p -> p.getOsmId().equals(args[0])).findFirst();
                         default -> throw new UnsupportedOperationException(name);
                     });
             NearbySavedPlaceRepository savedRepo = fake(NearbySavedPlaceRepository.class, (name, args) ->
@@ -963,8 +1113,12 @@ class NearbyUnitTests {
                         default -> throw new UnsupportedOperationException(name);
                     });
             NearbyProperties p = new NearbyProperties();
-            service = new NearbyPlaceService(p, google, overpass, sampleRepo, savedRepo, ZoneId.of("Asia/Dhaka"),
-                    clock);
+            service = new NearbyPlaceService(p, google, overpass, storedRepo, savedRepo);
+        }
+
+        private static boolean inBox(NearbyRealPlace p, Object[] args) {
+            return p.getLatitude() >= (double) args[0] && p.getLongitude() >= (double) args[1]
+                    && p.getLatitude() <= (double) args[2] && p.getLongitude() <= (double) args[3];
         }
 
         private static boolean same(User a, User b) {
