@@ -142,7 +142,8 @@ public class HealthRecordService {
         if (file.getSize() > MAX_ATTACHMENT_BYTES) {
             throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "File is too large (max 5 MB)");
         }
-        String type = file.getContentType() == null ? "" : file.getContentType().toLowerCase();
+        String contentType = file.getContentType();
+        String type = contentType == null ? "" : contentType.toLowerCase();
         if (IMAGE_TYPES.contains(type)) {
             return photos.store(file).replace(SQUARE_CROP, NO_CROP);
         }
@@ -172,11 +173,11 @@ public class HealthRecordService {
     private HealthRecordResponse toResponse(HealthRecord r, LocalDate today) {
         Pet pet = r.getPet();
         LocalDate followUp = r.getFollowUpDate();
-        return new HealthRecordResponse(r.getId(), pet.getId(), pet.getName(), pet.getPhotoUrl(), r.getType(),
+        return new HealthRecordResponse(r.getId(), pet.getId(), pet.getName(), UploadUrls.current(pet.getPhotoUrl()), r.getType(),
                 r.getTitle(), r.getRecordDate(), r.getDetails(), r.getSeverity(), r.getVetName(),
                 r.getClinicName(), r.getDiagnosis(), r.getTreatment(), r.getMedication(), followUp,
                 followUp == null ? null : ChronoUnit.DAYS.between(today, followUp), r.isFollowUpDoneFlag(),
-                r.getAttachmentUrl(), r.getCreatedAt(), r.getUpdatedAt());
+                UploadUrls.current(r.getAttachmentUrl()), r.getCreatedAt(), r.getUpdatedAt());
     }
 
     private void apply(HealthRecord r, Pet pet, HealthRecordRequest req) {

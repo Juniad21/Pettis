@@ -128,7 +128,7 @@ public class LostFoundScanLinkService {
         Pet pet = findPet(tagCode);
         return openMissingReport(pet)
                 .map(r -> new TagMissingStatus(true, r.getId(), pet.getName(),
-                        r.getPhotoUrl() != null ? r.getPhotoUrl() : pet.getPhotoUrl(), r.getDescription(),
+                        UploadUrls.current(r.getPhotoUrl() != null ? r.getPhotoUrl() : pet.getPhotoUrl()), r.getDescription(),
                         r.getEventDate(), r.getLocationText()))
                 .orElseGet(() -> new TagMissingStatus(false, null, pet.getName(), null, null, null, null));
     }

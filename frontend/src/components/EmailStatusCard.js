@@ -15,11 +15,11 @@ export default function EmailStatusCard({ status, onRan }) {
     try {
       const res = await api('/api/vaccinations/reminders/run', { method: 'POST' });
       setResult({
-        ok: true,
+        // res.message also carries the reason when a reminder could not be sent ("Last error: ...")
+        ok: res.sent === res.checked,
         message:
-          res.checked === 0
-            ? 'No reminders are due right now.'
-            : `${res.sent} of ${res.checked} due reminder(s) emailed.`,
+          res.message ||
+          (res.checked === 0 ? 'No reminders are due right now.' : `${res.sent} of ${res.checked} due reminder(s) emailed.`),
       });
       onRan?.();
     } catch (e) {

@@ -1,0 +1,16 @@
+package com.pettis.model;
+
+/** Kinds of entries in the in-app notification bar (the bell). Stored by name. */
+public enum NotificationType {
+    MESSAGE,
+    COMMUNITY_MESSAGE,
+    MENTION,
+    NEW_REPLY,
+    MEMBER_JOINED,
+    SYSTEM,
+    CONSULTATION_REQUEST,
+    CONSULTATION_UPDATE,
+    CONSULTATION_MESSAGE,
+    ADOPTION_REQUEST,
+    ADOPTION_UPDATE
+}
