@@ -17,6 +17,11 @@ const navItems = [
   { href: '/services', label: 'Services' },
   { href: '/bookings', label: 'My Bookings' },
   { href: '/transport', label: 'Pet Transport' },
+  // Module 3 (Anik): marketplace and Smart Refill
+  { href: '/marketplace', label: 'Marketplace' },
+  { href: '/cart', label: 'Cart' },
+  { href: '/orders', label: 'Orders' },
+  { href: '/refills', label: 'Refills' },
 ];
 
 /** A VET account only sees the vet side of the app. */

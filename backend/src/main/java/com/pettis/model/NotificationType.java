@@ -16,5 +16,8 @@ public enum NotificationType {
     BOOKING_REQUEST,
     BOOKING_UPDATE,
     TRANSPORT_REQUEST,
-    TRANSPORT_UPDATE
+    TRANSPORT_UPDATE,
+    // Module 3 (Anik): marketplace orders and Smart Refill reminders
+    ORDER_UPDATE,
+    REFILL_DUE
 }
