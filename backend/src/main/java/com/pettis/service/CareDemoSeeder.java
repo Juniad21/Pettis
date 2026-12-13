@@ -58,7 +58,8 @@ public class CareDemoSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(CareDemoSeeder.class);
 
-    static final String MAIN_EMAIL = "junaid21@gmail.com";
+    /** Fictional fallback; the real login address comes from app.care-demo.main-email in an untracked file. */
+    static final String DEFAULT_MAIN_EMAIL = "junaid@pettis.example";
     static final String DEMO_PASSWORD = "pettis123";
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final String TOPIC_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -75,13 +76,15 @@ public class CareDemoSeeder implements CommandLineRunner {
     private final PasswordEncoder encoder;
     private final TransactionTemplate tx;
     private final boolean enabled;
+    private final String mainEmail;
 
     public CareDemoSeeder(UserRepository users, PetRepository pets, VetProfileRepository vetProfiles,
                           ConsultationRepository consultations, ConsultationMessageRepository messages,
                           ConsultationRatingRepository ratings, AdoptionListingRepository listings,
                           AdoptionRequestRepository requests, PasswordEncoder encoder,
                           PlatformTransactionManager txManager,
-                          @Value("${app.care-demo.enabled:true}") boolean enabled) {
+                          @Value("${app.care-demo.enabled:true}") boolean enabled,
+                          @Value("${app.care-demo.main-email:" + DEFAULT_MAIN_EMAIL + "}") String mainEmail) {
         this.users = users;
         this.pets = pets;
         this.vetProfiles = vetProfiles;
@@ -93,6 +96,8 @@ public class CareDemoSeeder implements CommandLineRunner {
         this.encoder = encoder;
         this.tx = new TransactionTemplate(txManager);
         this.enabled = enabled;
+        this.mainEmail = mainEmail == null || mainEmail.isBlank()
+                ? DEFAULT_MAIN_EMAIL : mainEmail.trim().toLowerCase();
     }
 
     record VetSeed(String email, String name, String phone, String license, String clinic, String specialization,
@@ -147,7 +152,7 @@ public class CareDemoSeeder implements CommandLineRunner {
     }
 
     private void seed() {
-        User junaid = ensureUser(MAIN_EMAIL, "Junaid Rahman", "01900-300001", AccountRole.OWNER);
+        User junaid = ensureUser(mainEmail, "Junaid Rahman", "01900-300001", AccountRole.OWNER);
 
         Map<String, User> vets = new LinkedHashMap<>();
         for (VetSeed v : VETS) {
@@ -187,7 +192,7 @@ public class CareDemoSeeder implements CommandLineRunner {
         }
 
         log.info("Module 3 demo data ready. Log in as {} / {} (vets: dr.farhana@pettis.example etc., same password)."
-                + " Consultations {}, adoption {}.", MAIN_EMAIL, DEMO_PASSWORD,
+                + " Consultations {}, adoption {}.", mainEmail, DEMO_PASSWORD,
                 consultationsDone ? "already existed" : "created", adoptionDone ? "already existed" : "created");
     }
 
