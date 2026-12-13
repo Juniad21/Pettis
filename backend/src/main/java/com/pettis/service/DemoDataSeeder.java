@@ -229,6 +229,7 @@ public class DemoDataSeeder {
         feature(report, "Community chat", t -> seedRoomChat(t, users, rooms));
         feature(report, "Direct messages", t -> seedDirect(t, users));
         feature(report, "Notifications", t -> seedNotifications(t, users, rooms));
+        feature(report, "Service providers", t -> seedProviders(t, passwordOk ? password : null));
         // Not in one transaction: the import takes a while and saves each place on its own
         Tally places = new Tally();
         try {
@@ -874,6 +875,129 @@ public class DemoDataSeeder {
                 conv.setLastMessageAt(lastAt);
                 store.save(conv);
             }
+        }
+    }
+
+    // ---------- Service providers (Module 3, Zarif) ----------
+
+    private record OfferingSeed(String name, String description, Integer price, int minutes) {}
+
+    private record ProviderSeed(String email, String person, ProviderType type, String business, String area,
+                                String address, double lat, double lng, String phone, String hours,
+                                String description, List<OfferingSeed> offerings) {}
+
+    /** Fictional Dhaka businesses; every account uses a fictional @pettis.example address. */
+    static final List<String> PROVIDER_EMAILS = List.of("pawcare.clinic@pettis.example",
+            "banani.vet@pettis.example", "fluffy.grooming@pettis.example", "shine.paws@pettis.example",
+            "goodboy.training@pettis.example", "smart.tails@pettis.example", "petride.dhaka@pettis.example",
+            "safe.paws.transport@pettis.example");
+
+    private static List<ProviderSeed> providerSeeds() {
+        return List.of(
+                new ProviderSeed(PROVIDER_EMAILS.get(0), "Nadia Karim", ProviderType.VET_CLINIC,
+                        "PawCare Clinic Dhanmondi", "Dhanmondi", "Road 27, Dhanmondi, Dhaka", 23.7461, 90.3742,
+                        "01711-000101", "Sat-Thu 9am-9pm",
+                        "Small-animal clinic for check-ups, vaccinations and minor procedures.",
+                        List.of(new OfferingSeed("General check-up", "Full physical exam and weight check.", 800, 30),
+                                new OfferingSeed("Vaccination visit", "Core vaccines with a printed record.", 1200, 30),
+                                new OfferingSeed("Dental cleaning", "Scaling and polishing under light sedation.",
+                                        3500, 90))),
+                new ProviderSeed(PROVIDER_EMAILS.get(1), "Shafiq Alam", ProviderType.VET_CLINIC,
+                        "Banani Animal Hospital", "Banani", "Road 11, Banani, Dhaka", 23.7937, 90.4066,
+                        "01711-000102", "Every day 10am-10pm",
+                        "Animal hospital with in-house lab and X-ray.",
+                        List.of(new OfferingSeed("Consultation", "Visit with a staff veterinarian.", 1000, 30),
+                                new OfferingSeed("Blood test panel", "Complete blood count and chemistry.", 2500, 45))),
+                new ProviderSeed(PROVIDER_EMAILS.get(2), "Rumana Haque", ProviderType.GROOMING,
+                        "Fluffy Grooming Studio", "Gulshan", "Gulshan Avenue, Gulshan 1, Dhaka", 23.7808, 90.4168,
+                        "01711-000103", "Sat-Thu 11am-8pm",
+                        "Gentle grooming for dogs and cats, with a cat-only quiet room.",
+                        List.of(new OfferingSeed("Bath and blow-dry", "Shampoo, conditioner and dry.", 900, 60),
+                                new OfferingSeed("Full groom", "Bath, haircut, nails and ears.", 1800, 120),
+                                new OfferingSeed("Nail trim", "Quick nail trim and filing.", 300, 15))),
+                new ProviderSeed(PROVIDER_EMAILS.get(3), "Tariq Hossain", ProviderType.GROOMING,
+                        "Shine Paws Mobile Grooming", "Uttara", "Sector 7, Uttara, Dhaka", 23.8728, 90.3984,
+                        "01711-000104", "Every day 9am-6pm",
+                        "Grooming van that comes to your home.",
+                        List.of(new OfferingSeed("Home bath", "Bath at your doorstep.", 1200, 60),
+                                new OfferingSeed("De-shedding treatment", "For heavy shedders.", null, 90))),
+                new ProviderSeed(PROVIDER_EMAILS.get(4), "Imtiaz Rahman", ProviderType.TRAINING,
+                        "Good Boy Training Academy", "Mirpur", "Section 10, Mirpur, Dhaka", 23.8069, 90.3687,
+                        "01711-000105", "Fri-Sat 8am-12pm",
+                        "Positive-reinforcement obedience classes for puppies and adult dogs.",
+                        List.of(new OfferingSeed("Puppy basics session", "Sit, stay, recall and leash manners.",
+                                        1500, 60),
+                                new OfferingSeed("Behaviour assessment", "One-to-one assessment and a plan.", 2000, 90),
+                                new OfferingSeed("Group class (single)", "Drop-in group obedience class.", 700, 60))),
+                new ProviderSeed(PROVIDER_EMAILS.get(5), "Farzana Ahmed", ProviderType.TRAINING,
+                        "Smart Tails Behaviour Centre", "Bashundhara", "Block C, Bashundhara R/A, Dhaka", 23.8193,
+                        90.4526, "01711-000106", "Sun-Thu 4pm-9pm",
+                        "Help with barking, leash pulling, anxiety and cat litter problems.",
+                        List.of(new OfferingSeed("Anxiety coaching", "For dogs who panic when left alone.", 2200, 60),
+                                new OfferingSeed("Cat behaviour visit", "Litter, scratching and play advice.", 1800,
+                                        60))),
+                new ProviderSeed(PROVIDER_EMAILS.get(6), "Kamal Uddin", ProviderType.TRANSPORT,
+                        "PetRide Dhaka", "Mohakhali", "Mohakhali DOHS, Dhaka", 23.7809, 90.3984, "01711-000107",
+                        "Every day 7am-11pm", "AC car with crates for dogs and cats, clinic and airport runs.",
+                        List.of()),
+                new ProviderSeed(PROVIDER_EMAILS.get(7), "Sumon Das", ProviderType.TRANSPORT,
+                        "Safe Paws Transport", "Motijheel", "Motijheel C/A, Dhaka", 23.7330, 90.4172, "01711-000108",
+                        "Sat-Thu 8am-8pm", "Van with secured carriers for large dogs and multi-pet moves.",
+                        List.of()));
+    }
+
+    /**
+     * About 8 fictional Dhaka providers with 2-3 offerings each. Accounts are created through the same register path
+     * and SEED_DEMO_PASSWORD as the other demo accounts, then switched to PROVIDER. Existing ones are reused.
+     */
+    private void seedProviders(Tally t, String password) {
+        for (ProviderSeed s : providerSeeds()) {
+            Optional<User> existing = store.findUserByEmail(s.email());
+            User user;
+            if (existing.isPresent()) {
+                user = existing.get();
+            } else if (password != null) {
+                user = store.register(s.person(), s.email(), password);
+            } else {
+                t.note = "no new provider accounts: set " + PASSWORD_VARIABLE;
+                continue;
+            }
+            if (user.getRole() != AccountRole.PROVIDER) {
+                if (user.getRole() != null && user.getRole() != AccountRole.OWNER) {
+                    continue; // never turn a vet into a provider
+                }
+                user.setRole(AccountRole.PROVIDER);
+                user.setPhone(s.phone());
+                user = store.save(user);
+            }
+            Optional<ServiceProvider> found = store.findOne(ServiceProvider.class, Map.of("user", user));
+            if (found.isPresent()) {
+                t.existed++;
+                continue;
+            }
+            ServiceProvider sp = new ServiceProvider();
+            sp.setUser(user);
+            sp.setType(s.type());
+            sp.setBusinessName(s.business());
+            sp.setDescription(s.description());
+            sp.setCity("Dhaka");
+            sp.setArea(s.area());
+            sp.setAddress(s.address());
+            sp.setLatitude(s.lat());
+            sp.setLongitude(s.lng());
+            sp.setPhone(s.phone());
+            sp.setOpeningHours(s.hours());
+            sp = store.save(sp);
+            for (OfferingSeed o : s.offerings()) {
+                ServiceOffering offering = new ServiceOffering();
+                offering.setProvider(sp);
+                offering.setName(o.name());
+                offering.setDescription(o.description());
+                offering.setPrice(o.price() == null ? null : java.math.BigDecimal.valueOf(o.price()));
+                offering.setDurationMinutes(o.minutes());
+                store.save(offering);
+            }
+            t.created++;
         }
     }
 

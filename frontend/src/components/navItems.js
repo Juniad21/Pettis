@@ -13,6 +13,10 @@ const navItems = [
   // Module 3 (Junaid): Tele-Vet and Adoption
   { href: '/vets', label: 'Find a Vet' },
   { href: '/adoption', label: 'Adoption' },
+  // Module 3 (Zarif): service bookings and pet transport
+  { href: '/services', label: 'Services' },
+  { href: '/bookings', label: 'My Bookings' },
+  { href: '/transport', label: 'Pet Transport' },
 ];
 
 /** A VET account only sees the vet side of the app. */
@@ -24,7 +28,18 @@ export const vetNavItems = [
   { href: '/notifications', label: 'Notifications' },
 ];
 
+/** A PROVIDER account only sees the provider side. The transport board is for TRANSPORT providers only. */
+export const providerNavItems = [
+  { href: '/provider/dashboard', label: 'Provider Dashboard' },
+  { href: '/provider/bookings', label: 'Bookings' },
+  { href: '/provider/transport', label: 'Transport Board', providerType: 'TRANSPORT' },
+  { href: '/notifications', label: 'Notifications' },
+];
+
 export function navItemsFor(user) {
+  if (user?.role === 'PROVIDER') {
+    return providerNavItems.filter((i) => !i.providerType || i.providerType === user?.providerType);
+  }
   return user?.role === 'VET' ? vetNavItems : navItems;
 }
 
