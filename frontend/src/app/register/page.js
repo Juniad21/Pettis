@@ -10,6 +10,8 @@ export default function RegisterPage() {
   const { user, loading, register } = useAuth();
   const router = useRouter();
   const [form, setForm] = useState({ fullName: '', email: '', phone: '', password: '' });
+  const [isVetAccount, setIsVetAccount] = useState(false);
+  const [vet, setVet] = useState({ licenseNumber: '', clinicName: '', specialization: '', experienceYears: '' });
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -19,6 +21,7 @@ export default function RegisterPage() {
   }, [user, loading, router]);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const setV = (key) => (e) => setVet((v) => ({ ...v, [key]: e.target.value }));
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -26,8 +29,19 @@ export default function RegisterPage() {
     setFieldErrors({});
     setSubmitting(true);
     try {
-      await register(form);
-      router.replace('/dashboard');
+      await register(
+        isVetAccount
+          ? {
+              ...form,
+              accountType: 'VET',
+              licenseNumber: vet.licenseNumber,
+              clinicName: vet.clinicName,
+              specialization: vet.specialization,
+              experienceYears: vet.experienceYears === '' ? null : Number(vet.experienceYears),
+            }
+          : form
+      );
+      router.replace(isVetAccount ? '/vet/dashboard' : '/dashboard');
     } catch (err) {
       setError(err.message);
       setFieldErrors(err.fieldErrors || {});
@@ -69,6 +83,48 @@ export default function RegisterPage() {
           <label className="label">Password</label>
           <input className="input" type="password" value={form.password} onChange={set('password')} placeholder="At least 6 characters" minLength={6} required />
           {fe('password')}
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <span>
+              <span className="block text-sm font-semibold text-slate-800">I am a veterinarian</span>
+              <span className="block text-[11px] text-slate-500">Offer online consultations to pet owners.</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-checked={isVetAccount}
+              checked={isVetAccount}
+              onChange={(e) => setIsVetAccount(e.target.checked)}
+              className="h-5 w-5 accent-brand-700"
+            />
+          </label>
+          {isVetAccount && (
+            <div className="mt-3 space-y-3">
+              <div>
+                <label className="label">License number</label>
+                <input className="input" value={vet.licenseNumber} onChange={setV('licenseNumber')} placeholder="BVC-12345" maxLength={60} required />
+                {fe('licenseNumber')}
+              </div>
+              <div>
+                <label className="label">Clinic name</label>
+                <input className="input" value={vet.clinicName} onChange={setV('clinicName')} placeholder="Paws & Claws Clinic" maxLength={120} required />
+                {fe('clinicName')}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="label">Specialization</label>
+                  <input className="input" value={vet.specialization} onChange={setV('specialization')} placeholder="Small animals" maxLength={80} />
+                  {fe('specialization')}
+                </div>
+                <div>
+                  <label className="label">Years of experience</label>
+                  <input className="input" type="number" min={0} max={60} value={vet.experienceYears} onChange={setV('experienceYears')} placeholder="5" />
+                  {fe('experienceYears')}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <button type="submit" disabled={submitting} className="btn-primary w-full">

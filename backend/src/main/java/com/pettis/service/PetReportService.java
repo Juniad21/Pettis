@@ -7,7 +7,6 @@ import com.pettis.exception.PetReportFieldException;
 import com.pettis.model.LostFoundResolvedReason;
 import com.pettis.model.PetReport;
 import com.pettis.model.PetReportGender;
-import com.pettis.model.PetReportSize;
 import com.pettis.model.PetReportStatus;
 import com.pettis.model.PetReportType;
 import com.pettis.model.User;
@@ -388,7 +387,7 @@ public class PetReportService {
     public PetReportResponse toResponse(PetReport r, User user) {
         return new PetReportResponse(r.getId(), r.getType(), r.getStatus(), r.getPetId(), r.getPetName(),
                 r.getSpecies(), r.getBreed(), r.getColor(), r.getSizeLabel(), r.getGender(), r.getApproxAgeYears(),
-                r.getDescription(), r.getDistinguishingMarks(), r.getPhotoUrl(), r.getEventDate(),
+                r.getDescription(), r.getDistinguishingMarks(), UploadUrls.current(r.getPhotoUrl()), r.getEventDate(),
                 r.getLocationText(), r.getLatitude(), r.getLongitude(), r.getContactName(), r.getContactPhone(),
                 r.getContactEmail(), r.getReporter().getFullName(), isMine(r, user), r.getCreatedAt(),
                 r.getUpdatedAt(), r.getResolvedAt(), r.getResolvedReason(), r.getResolvedNote(),
@@ -398,7 +397,7 @@ public class PetReportService {
     public static PetReportSummary toSummary(PetReport r, User user, Double distanceKm) {
         boolean contact = notBlank(r.getContactPhone()) || notBlank(r.getContactEmail());
         return new PetReportSummary(r.getId(), r.getType(), r.getStatus(), r.getPetName(), r.getSpecies(),
-                r.getBreed(), r.getColor(), r.getSizeLabel(), r.getGender(), r.getPhotoUrl(), r.getEventDate(),
+                r.getBreed(), r.getColor(), r.getSizeLabel(), r.getGender(), UploadUrls.current(r.getPhotoUrl()), r.getEventDate(),
                 r.getLocationText(), preview(r.getDescription(), 140), distanceKm, maskPhone(r.getContactPhone()),
                 contact, isMine(r, user), r.getCreatedAt(), r.getResolvedAt());
     }

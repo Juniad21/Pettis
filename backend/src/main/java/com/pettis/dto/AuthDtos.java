@@ -7,19 +7,35 @@ import jakarta.validation.constraints.Size;
 public final class AuthDtos {
     private AuthDtos() {}
 
+    /**
+     * accountType is optional ("OWNER" by default, or "VET"). The vet fields are only read for VET and are
+     * checked in AuthService (licenseNumber and clinicName are required there).
+     */
     public record RegisterRequest(
             @NotBlank(message = "Full name is required") @Size(max = 100) String fullName,
             @NotBlank(message = "Email is required") @Email(message = "Enter a valid email") String email,
             @Size(max = 30) String phone,
             @NotBlank(message = "Password is required")
-                    @Size(min = 6, max = 72, message = "Password must be 6-72 characters") String password) {}
+                    @Size(min = 6, max = 72, message = "Password must be 6-72 characters") String password,
+            String accountType,
+            @Size(max = 60, message = "License number must be at most 60 characters") String licenseNumber,
+            @Size(max = 120, message = "Clinic name must be at most 120 characters") String clinicName,
+            @Size(max = 80, message = "Specialization must be at most 80 characters") String specialization,
+            Integer experienceYears) {
+
+        /** Owner registration (the shape used before Module 3, e.g. by the demo seeder). */
+        public RegisterRequest(String fullName, String email, String phone, String password) {
+            this(fullName, email, phone, password, null, null, null, null, null);
+        }
+    }
 
     public record LoginRequest(
             @NotBlank(message = "Email is required") String email,
             @NotBlank(message = "Password is required") String password) {}
 
+    /** role is "OWNER" or "VET". */
     public record UserDto(Long id, String fullName, String email, String phone, String ntfyTopic,
-                          String ntfySubscribeUrl) {}
+                          String ntfySubscribeUrl, String role) {}
 
     public record AuthResponse(String token, UserDto user) {}
 }

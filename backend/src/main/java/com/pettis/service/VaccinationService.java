@@ -100,7 +100,7 @@ public class VaccinationService {
         Pet pet = v.getPet();
         LocalDate due = v.getNextDueOn();
         boolean reminderSent = due != null && due.equals(v.getLastReminderFor());
-        return new VaccinationResponse(v.getId(), pet.getId(), pet.getName(), pet.getPhotoUrl(),
+        return new VaccinationResponse(v.getId(), pet.getId(), pet.getName(), UploadUrls.current(pet.getPhotoUrl()),
                 v.getVaccineName(), v.getVaccinatedOn(), due, daysUntil(today, due), dueStatus(today, due),
                 v.getCertificateUrl(), v.getNotes(), v.isReminderEnabled(), v.getReminderDaysBefore(),
                 reminderSent);

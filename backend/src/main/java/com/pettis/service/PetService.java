@@ -81,7 +81,7 @@ public class PetService {
         long count = alerts.countByPet(p);
         var last = alerts.findFirstByPetOrderByScannedAtDesc(p).map(ScanAlert::getScannedAt).orElse(null);
         return new PetResponse(p.getId(), p.getName(), p.getSpecies(), p.getBreed(), p.getAgeYears(),
-                p.getPhotoUrl(), p.getOwnerName(), p.getOwnerPhone(), p.getCareNotes(), p.isAlertsEnabled(),
+                UploadUrls.current(p.getPhotoUrl()), p.getOwnerName(), p.getOwnerPhone(), p.getCareNotes(), p.isAlertsEnabled(),
                 p.getTagCode(), publicUrl(p.getTagCode()),
                 props.backendUrl() + "/api/public/pets/" + p.getTagCode() + "/qr",
                 count, last, p.getCreatedAt());

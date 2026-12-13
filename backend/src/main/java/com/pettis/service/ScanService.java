@@ -45,7 +45,7 @@ public class ScanService {
     @Transactional(readOnly = true)
     public PublicPetResponse publicInfo(String tagCode) {
         Pet p = findByTag(tagCode);
-        return new PublicPetResponse(p.getName(), p.getSpecies(), p.getBreed(), p.getAgeYears(), p.getPhotoUrl(),
+        return new PublicPetResponse(p.getName(), p.getSpecies(), p.getBreed(), p.getAgeYears(), UploadUrls.current(p.getPhotoUrl()),
                 p.getTagCode(), p.getOwnerName(), p.getOwnerPhone(), p.getCareNotes(), p.isAlertsEnabled());
     }
 
@@ -146,7 +146,7 @@ public class ScanService {
     }
 
     private AlertResponse toResponse(ScanAlert a) {
-        return new AlertResponse(a.getId(), a.getPet().getId(), a.getPet().getName(), a.getPet().getPhotoUrl(),
+        return new AlertResponse(a.getId(), a.getPet().getId(), a.getPet().getName(), UploadUrls.current(a.getPet().getPhotoUrl()),
                 a.getScannedAt(), a.getLatitude(), a.getLongitude(), a.getStatus(), a.isNotified());
     }
 }

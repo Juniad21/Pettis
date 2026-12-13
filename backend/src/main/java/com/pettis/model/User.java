@@ -36,8 +36,22 @@ public class User {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Account type (Module 3). Null on rows created before it existed, which count as OWNER. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private AccountRole role;
+
     @PrePersist
     void onCreate() {
         createdAt = Instant.now();
+    }
+
+    /** role with null treated as OWNER. */
+    public AccountRole effectiveRole() {
+        return role == null ? AccountRole.OWNER : role;
+    }
+
+    public boolean isVet() {
+        return role == AccountRole.VET;
     }
 }

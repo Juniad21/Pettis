@@ -6,6 +6,7 @@ import { api, clearToken, getToken, setToken } from '@/lib/api';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  // user.role is "OWNER" or "VET" (from /api/auth/me, login and register)
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -50,7 +51,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, isVet: user?.role === 'VET', loading, login, register, logout }}>
+      {children}
+    </AuthContext.Provider>
   );
 }
 
