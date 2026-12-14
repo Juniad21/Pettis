@@ -22,6 +22,9 @@ const navItems = [
   { href: '/cart', label: 'Cart' },
   { href: '/orders', label: 'Orders' },
   { href: '/refills', label: 'Refills' },
+  // Module 3 (Moune): AI Pet Studio and Play & Challenges
+  { href: '/ai-studio', label: 'AI Pet Studio' },
+  { href: '/play', label: 'Play & Challenges' },
 ];
 
 /** A VET account only sees the vet side of the app. */
