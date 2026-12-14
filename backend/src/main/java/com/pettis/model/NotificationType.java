@@ -19,5 +19,7 @@ public enum NotificationType {
     TRANSPORT_UPDATE,
     // Module 3 (Anik): marketplace orders and Smart Refill reminders
     ORDER_UPDATE,
-    REFILL_DUE
+    REFILL_DUE,
+    // Module 3 (Moune): Play & Challenges badges
+    BADGE_EARNED
 }
