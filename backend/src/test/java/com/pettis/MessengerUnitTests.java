@@ -7,37 +7,37 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.pettis.config.AppProperties;
-import com.pettis.config.StompAuthInterceptor;
-import com.pettis.config.StompPrincipal;
-import com.pettis.dto.ChatDtos.PresenceView;
-import com.pettis.dto.ChatDtos.RoomMessageView;
-import com.pettis.dto.ChatDtos.RoomSummary;
-import com.pettis.dto.CommunityDtos.CommunityDetail;
-import com.pettis.dto.CommunityDtos.CreateCommunityRequest;
-import com.pettis.dto.CommunityDtos.CreateThreadRequest;
-import com.pettis.dto.CommunityDtos.PostRequest;
-import com.pettis.dto.MessagingDtos.MessageView;
-import com.pettis.dto.MessagingDtos.ReactionRequest;
-import com.pettis.dto.MessagingDtos.SendMessageRequest;
-import com.pettis.dto.MessagingDtos.StartConversationRequest;
-import com.pettis.dto.NotificationDtos.NotificationView;
-import com.pettis.exception.ApiException;
-import com.pettis.exception.CommunityFieldException;
-import com.pettis.model.ChatMessageType;
-import com.pettis.model.CommunityMember;
-import com.pettis.model.CommunityRole;
-import com.pettis.model.CommunityTopic;
-import com.pettis.model.NotificationType;
-import com.pettis.model.User;
-import com.pettis.model.UserNotification;
-import com.pettis.repository.CommunityMemberRepository;
-import com.pettis.repository.UserRepository;
-import com.pettis.security.JwtService;
-import com.pettis.service.ChatSupport;
-import com.pettis.service.CommunityChatService;
-import com.pettis.service.PresenceService;
-import com.pettis.service.StickerCatalog;
+import com.pettis.auth.model.User;
+import com.pettis.auth.repository.UserRepository;
+import com.pettis.common.config.AppProperties;
+import com.pettis.common.exception.ApiException;
+import com.pettis.common.security.JwtService;
+import com.pettis.common.security.StompAuthInterceptor;
+import com.pettis.common.security.StompPrincipal;
+import com.pettis.communities.dto.CommunityDtos.CommunityDetail;
+import com.pettis.communities.dto.CommunityDtos.CreateCommunityRequest;
+import com.pettis.communities.dto.CommunityDtos.CreateThreadRequest;
+import com.pettis.communities.dto.CommunityDtos.PostRequest;
+import com.pettis.communities.exception.CommunityFieldException;
+import com.pettis.communities.model.CommunityMember;
+import com.pettis.communities.model.CommunityRole;
+import com.pettis.communities.model.CommunityTopic;
+import com.pettis.communities.repository.CommunityMemberRepository;
+import com.pettis.messaging.dto.ChatDtos.PresenceView;
+import com.pettis.messaging.dto.ChatDtos.RoomMessageView;
+import com.pettis.messaging.dto.ChatDtos.RoomSummary;
+import com.pettis.messaging.dto.MessagingDtos.MessageView;
+import com.pettis.messaging.dto.MessagingDtos.ReactionRequest;
+import com.pettis.messaging.dto.MessagingDtos.SendMessageRequest;
+import com.pettis.messaging.dto.MessagingDtos.StartConversationRequest;
+import com.pettis.messaging.model.ChatMessageType;
+import com.pettis.messaging.service.ChatSupport;
+import com.pettis.messaging.service.CommunityChatService;
+import com.pettis.messaging.service.PresenceService;
+import com.pettis.messaging.service.StickerCatalog;
+import com.pettis.notifications.dto.NotificationDtos.NotificationView;
+import com.pettis.notifications.model.NotificationType;
+import com.pettis.notifications.model.UserNotification;
 import java.io.ByteArrayInputStream;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
@@ -182,8 +182,8 @@ class MessengerUnitTests {
 
         assertEquals("file", field(() -> f.media.upload(1L, "image/gif", "a.gif", 10, new ByteArrayInputStream(png))),
                 "only jpg, png, webp, mp4 and webm");
-        assertEquals("file", field(() -> f.media.upload(1L, "image/png", "a.png", 5L * 1024 * 1024 + 1,
-                new ByteArrayInputStream(png))), "photos up to 5 MB");
+        assertEquals("file", field(() -> f.media.upload(1L, "image/png", "a.png", 8L * 1024 * 1024 + 1,
+                new ByteArrayInputStream(png))), "photos up to 8 MB");
         assertEquals("file", field(() -> f.media.upload(1L, "video/mp4", "a.mp4", 25L * 1024 * 1024 + 1,
                 new ByteArrayInputStream(new byte[16]))), "videos up to 25 MB");
         assertEquals("file", field(() -> f.media.upload(1L, "image/png", "a.png", 0,
@@ -214,26 +214,26 @@ class MessengerUnitTests {
         Long id = f.messaging.startConversation(f.alice, new StartConversationRequest(2L)).id();
         Long msg = f.messaging.send(f.alice, id, new SendMessageRequest("Hi Bob")).id();
 
-        MessageView v = f.messaging.react(f.bob, msg, new ReactionRequest("❤️"));
+        MessageView v = f.messaging.react(f.bob, msg, new ReactionRequest("\u2764\uFE0F"));
         assertEquals(1, v.reactions().size());
-        assertEquals("❤️", v.reactions().get(0).emoji());
+        assertEquals("\u2764\uFE0F", v.reactions().get(0).emoji());
         assertTrue(v.reactions().get(0).mine());
 
-        v = f.messaging.react(f.bob, msg, new ReactionRequest("👍"));
+        v = f.messaging.react(f.bob, msg, new ReactionRequest("\uD83D\uDC4D"));
         assertEquals(1, f.reactions.size(), "a new emoji replaces the old one");
-        assertEquals("👍", v.reactions().get(0).emoji());
+        assertEquals("\uD83D\uDC4D", v.reactions().get(0).emoji());
 
-        f.messaging.react(f.alice, msg, new ReactionRequest("👍"));
-        v = f.messaging.react(f.alice, msg, new ReactionRequest("😂"));
+        f.messaging.react(f.alice, msg, new ReactionRequest("\uD83D\uDC4D"));
+        v = f.messaging.react(f.alice, msg, new ReactionRequest("\uD83D\uDE02"));
         assertEquals(2, f.reactions.size());
-        v = f.messaging.react(f.alice, msg, new ReactionRequest("😂"));
+        v = f.messaging.react(f.alice, msg, new ReactionRequest("\uD83D\uDE02"));
         assertEquals(1, f.reactions.size(), "the same emoji again removes it");
         assertEquals(1, v.reactions().get(0).count());
         assertFalse(v.reactions().get(0).mine(), "seen by Alice, Bob's reaction is not hers");
 
-        assertThrows(RuntimeException.class, () -> f.messaging.react(f.bob, msg, new ReactionRequest("💩")));
+        assertThrows(RuntimeException.class, () -> f.messaging.react(f.bob, msg, new ReactionRequest("\uD83D\uDCA9")));
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class,
-                () -> f.messaging.react(f.carol, msg, new ReactionRequest("👍"))).getStatus());
+                () -> f.messaging.react(f.carol, msg, new ReactionRequest("\uD83D\uDC4D"))).getStatus());
         assertEquals(ChatSupport.REACTIONS.size(), 6);
         assertFalse(f.pushed("user:1", "dm.update").isEmpty(), "both people get the update live");
         assertFalse(f.pushed("user:2", "dm.update").isEmpty());
@@ -278,7 +278,7 @@ class MessengerUnitTests {
         assertEquals(ChatSupport.REMOVED_TEXT, f.messaging.listConversations(f.bob).get(0).lastMessage());
         assertEquals(0, f.messaging.unreadCount(f.bob).count(), "a removed message is not unread");
         assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
-                () -> f.messaging.react(f.bob, msg, new ReactionRequest("👍"))).getStatus());
+                () -> f.messaging.react(f.bob, msg, new ReactionRequest("\uD83D\uDC4D"))).getStatus());
         f.messaging.unsend(f.alice, msg); // twice is fine
     }
 
@@ -427,7 +427,7 @@ class MessengerUnitTests {
         // Room unsend and reactions follow the same rules as direct messages
         assertEquals(HttpStatus.FORBIDDEN, assertThrows(ApiException.class,
                 () -> f.chat.unsend(f.alice, id, m.id())).getStatus());
-        f.chat.react(f.alice, id, m.id(), new ReactionRequest("🐾"));
+        f.chat.react(f.alice, id, m.id(), new ReactionRequest("\uD83D\uDC3E"));
         assertTrue(f.chat.unsend(f.bob, id, m.id()).deleted());
     }
 

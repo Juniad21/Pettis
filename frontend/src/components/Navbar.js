@@ -1,77 +1,76 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import Logo from '@/components/Logo';
-import { navItemsFor } from '@/components/navItems';
-import NotificationBell from '@/components/messenger/NotificationBell';
-import { useMessenger } from '@/lib/messenger/MessengerContext';
+import { activeHref, homeFor, navItemsFor } from '@/components/navItems';
+import MobileNav from '@/components/nav/MobileNav';
+import PageStrip from '@/components/nav/PageStrip';
+import SideDock from '@/components/nav/SideDock';
+import UserMenu from '@/components/nav/UserMenu';
+import usePageSwipe from '@/components/nav/usePageSwipe';
+import ThemeSwitch from '@/components/ui/ThemeSwitch';
+import NotificationBell from '@/features/notifications/components/NotificationBell';
+import { useMessenger } from '@/features/messaging/hooks/MessengerContext';
 
+/**
+ * All the navigation of the signed-in app:
+ *   computers: a dock on the left edge (the groups) and a strip on top (the pages of the group you are in)
+ *   phones:    the same strip, and a tab bar at the bottom with a paw button that opens every page
+ * The groups and pages come from navItems.js and depend on the account type.
+ */
 export default function Navbar() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  const { chatUnread } = useMessenger();
+  const { chatUnread, counts } = useMessenger();
+  const [openId, setOpenId] = useState(null); // one menu open at a time
+  const [sheet, setSheet] = useState(false);
+  const closeSheet = useCallback(() => setSheet(false), []);
+
+  const groups = useMemo(() => navItemsFor(user), [user]);
+  const current = activeHref(groups, pathname);
+  const group = groups.find((g) => g.items.some((i) => i.href === current));
+  const unread = { chat: chatUnread, bell: counts.notificationsUnread };
   const isVet = user?.role === 'VET';
-  const items = navItemsFor(user);
+  usePageSwipe(group);
 
   // A vet account has no Pet ID dashboard: send it to the vet dashboard instead (login and register land on /dashboard)
   useEffect(() => {
     if (isVet && pathname === '/dashboard') router.replace('/vet/dashboard');
   }, [isVet, pathname, router]);
 
+  // Going to another page closes whatever is open
+  useEffect(() => {
+    setOpenId(null);
+    setSheet(false);
+  }, [pathname]);
+
   function handleLogout() {
     logout();
     router.replace('/login');
   }
 
-  const initial = user?.fullName?.trim()?.[0]?.toUpperCase() || '?';
-
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-        <Link href={isVet ? '/vet/dashboard' : '/dashboard'}>
-          <Logo />
-        </Link>
-
-        <nav className="flex min-w-0 items-center gap-1 overflow-x-auto text-sm font-medium">
-          {items.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(item.href + '/');
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`relative whitespace-nowrap rounded-lg px-3 py-1.5 transition ${
-                  active ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                {item.label}
-                {item.href === '/communities' && chatUnread > 0 && (
-                  <span
-                    className="ml-1 inline-block min-w-[1.1rem] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[1.1rem] text-white"
-                    aria-label={`${chatUnread} unread messages`}
-                  >
-                    {chatUnread > 99 ? '99+' : chatUnread}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="flex shrink-0 items-center gap-3">
-          <NotificationBell />
-          <span className="hidden text-sm text-slate-600 sm:block">{user?.fullName}</span>
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-800">
-            {initial}
-          </span>
-          <button onClick={handleLogout} className="btn-outline !py-1.5 text-xs">
-            Log out
-          </button>
+    <>
+      <header className="sticky top-0 z-30 border-b border-brand-100 bg-white">
+        <div className="flex items-center gap-3 px-4 py-2 lg:px-5">
+          <Link href={homeFor(user)} aria-label="Pettis home" className="shrink-0 rounded-xl">
+            <Logo />
+          </Link>
+          <PageStrip group={group} current={current} unread={unread} className="hidden flex-1 lg:ml-4 lg:block" />
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <ThemeSwitch />
+            <NotificationBell />
+            <UserMenu user={user} open={openId === 'user'} setOpenId={setOpenId} onLogout={handleLogout} />
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+      <PageStrip group={group} current={current} unread={unread} className="border-b border-brand-100 bg-white px-2 lg:hidden" />
+      <SideDock groups={groups} current={current} unread={unread} openId={openId} setOpenId={setOpenId} />
+      <MobileNav groups={groups} current={current} unread={unread} open={sheet} setOpen={setSheet} onClose={closeSheet} />
+    </>
   );
 }

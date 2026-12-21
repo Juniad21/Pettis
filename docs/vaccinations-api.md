@@ -87,7 +87,7 @@ Same body and rules as POST. Response `200`: `VaccinationResponse`.
 Response `204`, no body. Deleting a **pet** also deletes its vaccination records (database `ON DELETE CASCADE`).
 
 ### `POST /api/vaccinations/certificate`
-Multipart upload with one field named `file`. Images only: JPG, PNG, WEBP or GIF, max 5 MB. Uses the same storage as pet photos (Cloudinary, or local `/uploads` if Cloudinary is not set). Cloudinary URLs are not cropped.
+Multipart upload with one field named `file`. Images only: JPG, PNG or WEBP, max 8 MB. Uses the same storage as pet photos (Cloudinary, or local `/uploads` if Cloudinary is not set). Cloudinary URLs are not cropped.
 
 ```
 curl -H "Authorization: Bearer $TOKEN" -F "file=@certificate.jpg" http://localhost:8080/api/vaccinations/certificate

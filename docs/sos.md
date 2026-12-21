@@ -182,14 +182,14 @@ in the list), `pendingOffersCount`, `responderFirstName`, `acceptedOffer`, `acce
 
 | Layer | Files |
 | --- | --- |
-| Model | `model/SosRequest.java`, `SosAssistanceType.java`, `SosStatus.java`, `SosUrgency.java` |
-| Repository | `repository/SosRequestRepository.java` (join fetch of the pet, owner-scoped) |
-| DTOs | `dto/SosDtos.java` |
-| Service | `service/SosService.java` (rules, first-aid tips, summary, ntfy) |
-| Controller | `controller/SosController.java` (controller-local handlers for field errors and bad `?status=`) |
-| Board | `model/SosOffer.java`, `SosOfferStatus.java`, `repository/SosOfferRepository.java`, `dto/SosBoardDtos.java`, `service/SosBoardService.java`, `SosPrivacy.java`, `SosOfferRateLimiter.java`, `controller/SosBoardController.java` |
+| Model | `sos/model/SosRequest.java`, `SosAssistanceType.java`, `SosStatus.java`, `SosUrgency.java` |
+| Repository | `sos/repository/SosRequestRepository.java` (join fetch of the pet, owner-scoped) |
+| DTOs | `sos/dto/SosDtos.java` |
+| Service | `sos/service/SosService.java` (rules, first-aid tips, summary, ntfy) |
+| Controller | `sos/controller/SosController.java` (controller-local handlers for field errors and bad `?status=`) |
+| Board | `sos/model/SosOffer.java`, `SosOfferStatus.java`, `sos/repository/SosOfferRepository.java`, `sos/dto/SosBoardDtos.java`, `sos/service/SosBoardService.java`, `SosPrivacy.java`, `SosOfferRateLimiter.java`, `sos/controller/SosBoardController.java` |
 | Tests | `SosUnitTests.java` (35) and `SosBoardUnitTests.java` (33), plain JUnit over the shared in-memory fakes in `SosFakes.java` |
-| Frontend | `app/(app)/sos/layout.js` (tabs), `page.js`, `new/page.js`, `[id]/page.js`, `[id]/edit/page.js`, `board/page.js`, `board/[id]/page.js`, `my-offers/page.js`, `components/sos/*`, `lib/sosFormat.js` |
+| Frontend | `app/(app)/sos/layout.js` (tabs), `page.js`, `new/page.js`, `[id]/page.js`, `[id]/edit/page.js`, `board/page.js`, `board/[id]/page.js`, `my-offers/page.js`, `features/sos/components/*`, `features/sos/utils/sosFormat.js` |
 
 No new configuration or keys. ntfy uses the existing `NTFY_ENABLED` / `NTFY_BASE_URL` settings.
 
