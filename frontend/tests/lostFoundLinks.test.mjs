@@ -11,7 +11,7 @@ import {
   smsLink,
   telLink,
   whatsAppLink,
-} from '../src/lib/lostFoundLinks.js';
+} from '../src/features/lostfound/utils/lostFoundLinks.js';
 
 test('WhatsApp link only for international numbers (starting with +)', () => {
   const text = "Hi, I found Bruno. I'm here: https://www.google.com/maps?q=23.81,90.41";

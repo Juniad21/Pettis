@@ -21,12 +21,12 @@ and `/api/posts/{postId}` endpoints. That is why the API here lives under **`/ap
 
 | Layer | Files |
 | --- | --- |
-| Entities | `model/PetPost`, `PostMedia`, `PostLike`, `PostComment`, `PostSave`, `PostReport`, enums `PostMediaType` (IMAGE, VIDEO), `PostReportReason`, `PostVisibility` (PUBLIC) |
+| Entities | `posts/model/PetPost`, `PostMedia`, `PostLike`, `PostComment`, `PostSave`, `PostReport`, enums `PostMediaType` (IMAGE, VIDEO), `PostReportReason`, `PostVisibility` (PUBLIC) |
 | Repositories | `PetPostRepository`, `PostMediaRepository`, `PostLikeRepository`, `PostCommentRepository`, `PostSaveRepository`, `PostReportRepository` |
 | Services | `PostService` (posts, feed, views), `PostMediaService` (upload checks and storage), `InteractionService` (likes, saves, comments, reports, notifications), `PostRateLimiter` |
-| Web | `controller/PostController`, `dto/PetPostDtos`, `exception/PostFieldException`, `exception/PostExceptionHandler` (scoped to `PostController`) |
+| Web | `posts/controller/PostController`, `posts/dto/PetPostDtos`, `posts/exception/PostFieldException`, `posts/exception/PostExceptionHandler` (scoped to `PostController`) |
 | Tests | `PostUnitTests`, `PostFakes` (plain JUnit, in-memory fakes, no database or network) |
-| Frontend | `app/(app)/posts/` (feed, `new`, `[id]`, `[id]/edit`), `components/posts/` (`PostCard`, `MediaCarousel`, `PostForm`, `CommentItem`, `ReportDialog`, `AuthorAvatar`), `lib/postFormat.js` |
+| Frontend | `app/(app)/posts/` (feed, `new`, `[id]`, `[id]/edit`), `features/posts/components/` (`PostCard`, `MediaCarousel`, `PostForm`, `CommentItem`, `ReportDialog`, `AuthorAvatar`), `features/posts/utils/postFormat.js` |
 | SQL (reference only) | `docs/sql/posts_schema.sql`, `docs/sql/posts_seed.sql` |
 
 The only edits to shared files are one line in `frontend/src/components/navItems.js` and a section appended to
@@ -78,7 +78,7 @@ bodies and status codes is in [API.md](API.md#module-2-pet-posts-pronoy).
 
 | | Allowed types | Max size | Per post |
 | --- | --- | --- | --- |
-| Photos | JPG, PNG, WEBP (`image/jpeg`, `image/png`, `image/webp`) | 5 MB each | up to 6 items in total |
+| Photos | JPG, PNG, WEBP (`image/jpeg`, `image/png`, `image/webp`) | 8 MB each | up to 6 items in total |
 | Video | MP4, WEBM (`video/mp4`, `video/webm`) | 25 MB | at most 1 |
 
 A post needs a caption. It may have no media only if the caption has at least 10 characters.
@@ -94,10 +94,10 @@ renamed HTML or EXE file is refused). On create and update, every media URL must
 (the configured Cloudinary account, or this backend's `/uploads/` folder with a matching extension), so a post
 cannot embed arbitrary external links.
 
-**Why a raw body?** `application.properties` limits multipart uploads to 5 MB (for the existing pet photos) and was
-not changed. The page therefore sends each file as the raw request body with the file's own `Content-Type`, which
+**Why a raw body?** `application.properties` limits multipart uploads to 8 MB, the size of one photo.
+The page therefore sends each file as the raw request body with the file's own `Content-Type`, which
 the multipart limit does not apply to; the 25 MB video limit is enforced by `PostMediaService` itself. A multipart
-`file` field is still accepted for photos up to 5 MB.
+`file` field is still accepted for photos up to 8 MB.
 
 **With Cloudinary configured** (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, the same
 keys as the pet photos): `PostMediaService` uses the same signed upload as `PhotoStorageService` (SHA-1 of the
@@ -157,7 +157,7 @@ Use two accounts, A in a normal window and B in a private (incognito) window, bo
 6. Two more accounts (C, D) report the post too. B, C and D no longer see it (direct link says "Post not found");
    A still sees it with **Under review**.
 7. A: create a post with an MP4 or WEBM video under 25 MB; it plays inline with controls.
-8. Try a GIF, a PDF, a photo over 5 MB or a video over 25 MB: the form explains the problem before uploading, and
+8. Try a GIF, a PDF, a photo over 8 MB or a video over 25 MB: the form explains the problem before uploading, and
    the server refuses the same files with a clear `fieldErrors.file` message if sent directly.
 9. In Supabase, **Table Editor** lists `pet_posts`, `post_media`, `post_likes`, `post_comments`, `post_saves` and
    `post_reports` after the backend has started once.

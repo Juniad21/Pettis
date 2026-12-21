@@ -20,19 +20,19 @@ function GetToken($user) {
 }
 
 $users = @(
-    @{ name = "H.M. Junaid Rahman"; email = "junaid@pettis.test"; phone = "+880 1712-345678"; pets = @(
+    @{ name = "H.M. Junaid Rahman"; email = "junaid@pettis.example"; phone = "+880 1712-345678"; pets = @(
         @{ name = "Bruno";  species = "Dog";    breed = "Golden Retriever"; ageYears = 3; careNotes = "Friendly with people. Allergic to chicken." },
         @{ name = "Mishti"; species = "Cat";    breed = "Persian";          ageYears = 2; careNotes = "Shy. Please keep her indoors." },
         @{ name = "Coco";   species = "Bird";   breed = "Cockatiel";        ageYears = 1; careNotes = "Needs a quiet, covered cage at night." },
         @{ name = "Snow";   species = "Rabbit"; breed = "Holland Lop";      ageYears = 2; careNotes = "Eats hay and fresh greens only." }
     )},
-    @{ name = "Moinuddin Zarif"; email = "zarif@pettis.test"; phone = "+880 1811-222333"; pets = @(
+    @{ name = "Moinuddin Zarif"; email = "zarif@pettis.example"; phone = "+880 1811-222333"; pets = @(
         @{ name = "Luna";   species = "Dog";  breed = "Beagle";        ageYears = 3; careNotes = "Loves treats, follows anyone who has food." },
         @{ name = "Simba";  species = "Cat";  breed = "Maine Coon";    ageYears = 4; careNotes = "Very large but gentle." },
         @{ name = "Rocky";  species = "Dog";  breed = "German Shepherd"; ageYears = 5; careNotes = "Needs daily medication, please call owner." },
         @{ name = "Pip";    species = "Bird"; breed = "Budgerigar";    ageYears = 1; careNotes = "" }
     )},
-    @{ name = "Anik Paul"; email = "anik@pettis.test"; phone = "+880 1911-444555"; pets = @(
+    @{ name = "Anik Paul"; email = "anik@pettis.example"; phone = "+880 1911-444555"; pets = @(
         @{ name = "Tiger";  species = "Cat";    breed = "Bengal";          ageYears = 2; careNotes = "Can climb fences easily." },
         @{ name = "Max";    species = "Dog";    breed = "Labrador";        ageYears = 6; careNotes = "Deaf in one ear." },
         @{ name = "Daisy";  species = "Dog";    breed = "Pomeranian";      ageYears = 2; careNotes = "Afraid of loud noises." },

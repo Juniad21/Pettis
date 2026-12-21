@@ -3,9 +3,9 @@ package com.pettis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.pettis.config.AppProperties;
-import com.pettis.security.JwtService;
-import com.pettis.service.QrCodeService;
+import com.pettis.common.config.AppProperties;
+import com.pettis.common.security.JwtService;
+import com.pettis.petid.service.QrCodeService;
 import org.junit.jupiter.api.Test;
 
 /** Fast unit tests - no database or network needed. */

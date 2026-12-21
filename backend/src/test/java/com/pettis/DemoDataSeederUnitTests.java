@@ -4,31 +4,31 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.pettis.dto.PetDtos.PetRequest;
-import com.pettis.model.ChatMessage;
-import com.pettis.model.Community;
-import com.pettis.model.CommunityChatMessage;
-import com.pettis.model.CommunityMember;
-import com.pettis.model.CommunityRole;
-import com.pettis.model.CommunityThread;
-import com.pettis.model.DirectMessage;
-import com.pettis.model.EducationResource;
-import com.pettis.model.HealthRecord;
-import com.pettis.model.Pet;
-import com.pettis.model.PetPost;
-import com.pettis.model.PetReport;
-import com.pettis.model.RecordType;
-import com.pettis.model.ScanAlert;
-import com.pettis.model.SosOffer;
-import com.pettis.model.SosRequest;
-import com.pettis.model.SosStatus;
-import com.pettis.model.User;
-import com.pettis.model.UserNotification;
-import com.pettis.model.Vaccination;
-import com.pettis.service.DemoDataSeeder;
-import com.pettis.service.DemoDataSeeder.Report;
-import com.pettis.service.DemoDataSeeder.Row;
-import com.pettis.service.DemoSeedStore;
+import com.pettis.assistant.model.ChatMessage;
+import com.pettis.auth.model.User;
+import com.pettis.communities.model.Community;
+import com.pettis.communities.model.CommunityMember;
+import com.pettis.communities.model.CommunityRole;
+import com.pettis.communities.model.CommunityThread;
+import com.pettis.demo.DemoDataSeeder;
+import com.pettis.demo.DemoDataSeeder.Report;
+import com.pettis.demo.DemoDataSeeder.Row;
+import com.pettis.demo.DemoSeedStore;
+import com.pettis.education.model.EducationResource;
+import com.pettis.healthrecords.model.HealthRecord;
+import com.pettis.healthrecords.model.RecordType;
+import com.pettis.lostfound.model.PetReport;
+import com.pettis.messaging.model.CommunityChatMessage;
+import com.pettis.messaging.model.DirectMessage;
+import com.pettis.notifications.model.UserNotification;
+import com.pettis.petid.dto.PetDtos.PetRequest;
+import com.pettis.petid.model.Pet;
+import com.pettis.petid.model.ScanAlert;
+import com.pettis.posts.model.PetPost;
+import com.pettis.sos.model.SosOffer;
+import com.pettis.sos.model.SosRequest;
+import com.pettis.sos.model.SosStatus;
+import com.pettis.vaccinations.model.Vaccination;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
@@ -241,7 +241,7 @@ class DemoDataSeederUnitTests {
         assertEquals(0, row(r, "Accounts").created());
         assertTrue(row(r, "Accounts").note().contains(DemoDataSeeder.USERS_FILE), "says how to create the file");
         for (String skipped : List.of("Marketplace", "Care hub", "Tele-vet")) {
-            assertTrue(row(r, skipped).note().contains("not in this branch"));
+            assertTrue(row(r, skipped).note().contains("DemoActivitySeeder"));
         }
     }
 
@@ -271,6 +271,9 @@ class DemoDataSeederUnitTests {
 
         // Pets: 2-3 per account, created through the pet service (tag codes)
         for (User u : store.users.values()) {
+            if (isFictional(u)) {
+                continue; // providers and volunteers have no pets
+            }
             long pets = store.all(Pet.class).stream().filter(p -> p.getOwner() == u).count();
             assertTrue(pets >= 2 && pets <= 3, u.getFullName() + " has " + pets);
         }
@@ -352,6 +355,15 @@ class DemoDataSeederUnitTests {
         assertTrue(row(second, "Vaccinations").existed() > 0);
     }
 
+    /** The seeder also registers fictional providers and volunteers, which are not in the users file. */
+    private static boolean isFictional(User u) {
+        return u.getEmail().endsWith("@pettis.example");
+    }
+
+    private static long fictional(MemoryStore store) {
+        return store.users.values().stream().filter(DemoDataSeederUnitTests::isFictional).count();
+    }
+
     @Test
     void existingAccountsAreReusedUntouched() throws IOException {
         MemoryStore store = new MemoryStore();
@@ -362,7 +374,7 @@ class DemoDataSeederUnitTests {
 
         assertEquals("Original Name", existing.getFullName());
         assertEquals("hashed", existing.getPasswordHash());
-        assertEquals(5, store.passwordsUsed.size(), "only the five missing accounts were registered");
+        assertEquals(5, store.passwordsUsed.size() - fictional(store), "only the five missing accounts were registered");
         assertTrue(store.all(Pet.class).stream().anyMatch(p -> p.getOwner() == existing), "demo records were added");
     }
 
@@ -381,7 +393,7 @@ class DemoDataSeederUnitTests {
         assertEquals("Original Name", listed.getFullName());
         assertTrue(row(r, "Accounts").note().contains("password reset"));
         // five new accounts registered plus exactly one reset; the unknown email is ignored
-        assertEquals(6, store.passwordsUsed.size());
+        assertEquals(6, store.passwordsUsed.size() - fictional(store));
     }
 
     @Test
