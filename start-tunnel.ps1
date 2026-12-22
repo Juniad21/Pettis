@@ -1,12 +1,10 @@
-# Pettis: start the public tunnel and update FRONTEND_URL and BACKEND_URL automatically.
+# Pettis: give the site a public address, so a phone can scan a QR code from anywhere (not only on the same Wi-Fi).
 # Run from the repo root:   powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1
 # Needs: the frontend already running on port 3000 (npm run dev) and cloudflared installed.
-# Afterwards RESTART THE BACKEND once so QR codes and photo links use the new address.
+# Nothing has to be restarted: the backend asks cloudflared for the address (SiteAddress.java).
 # To stop the tunnel later:  Stop-Process -Name cloudflared
 
 $ErrorActionPreference = 'Continue'
-$root    = Split-Path -Parent $MyInvocation.MyCommand.Path
-$envFile = Join-Path $root 'backend\.env'
 $log     = Join-Path $env:TEMP 'pettis-tunnel.log'
 $out     = Join-Path $env:TEMP 'pettis-tunnel.out.log'
 
@@ -21,27 +19,7 @@ function Read-SharedText($path) {
     } catch { return '' }
 }
 
-function Set-EnvValue($file, $key, $value) {
-    $lines = New-Object System.Collections.Generic.List[string]
-    foreach ($l in [System.IO.File]::ReadAllLines($file)) { $lines.Add($l) }
-    $found = $false
-    for ($i = 0; $i -lt $lines.Count; $i++) {
-        if ($lines[$i] -match ('^\s*' + [regex]::Escape($key) + '=')) {
-            $lines[$i] = "$key=$value"
-            $found = $true
-            break
-        }
-    }
-    if (-not $found) { $lines.Add("$key=$value") }
-    # UTF-8 WITHOUT BOM (a BOM would break the first key in the file)
-    [System.IO.File]::WriteAllLines($file, $lines, (New-Object System.Text.UTF8Encoding($false)))
-}
-
 # 1. checks
-if (-not (Test-Path $envFile)) {
-    Write-Host "backend\.env not found at $envFile. Run setup first." -ForegroundColor Red
-    exit 1
-}
 $cf = $null
 $cmd = Get-Command cloudflared -ErrorAction SilentlyContinue
 if ($cmd) { $cf = $cmd.Source }
@@ -63,7 +41,7 @@ if (-not $frontendUp) {
 Get-Process cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Remove-Item $log, $out -ErrorAction SilentlyContinue
 Write-Host "Starting tunnel..." -ForegroundColor Cyan
-$proc = Start-Process -FilePath $cf -ArgumentList 'tunnel', '--url', 'http://localhost:3000' `
+$proc = Start-Process -FilePath $cf -ArgumentList 'tunnel', '--url', 'http://localhost:3000', '--metrics', '127.0.0.1:20241' `
     -RedirectStandardError $log -RedirectStandardOutput $out -WindowStyle Hidden -PassThru
 
 # 3. wait for the address (up to 60 s)
@@ -81,12 +59,7 @@ if (-not $url) {
 }
 Write-Host "Tunnel address: $url" -ForegroundColor Green
 
-# 4. write it into backend\.env (BOTH urls: the site and the API/photos share one public address)
-Set-EnvValue $envFile 'FRONTEND_URL' $url
-Set-EnvValue $envFile 'BACKEND_URL'  $url
-Write-Host "Updated FRONTEND_URL and BACKEND_URL in backend\.env" -ForegroundColor Green
-
-# 5. check that the address answers (new tunnels can take a little while)
+# 4. check that the address answers (new tunnels can take a little while)
 $reachable = $false
 for ($i = 0; $i -lt 20; $i++) {
     try {
@@ -104,7 +77,7 @@ if ($reachable) {
 Write-Host @"
 
 NEXT:
-  1. RESTART THE BACKEND (stop it, then Run PettisApplication.java). QR codes and photo links are built from these addresses at startup.
-  2. Reload the dashboard (Ctrl+Shift+R) and scan the NEW QR.
-  3. Keep this PC awake. To stop the tunnel:  Stop-Process -Name cloudflared
+  1. Wait 10 seconds and reload the "Pet IDs and QR Tags" page. The QR codes now work from any phone.
+  2. Keep this PC awake. To stop the tunnel:  Stop-Process -Name cloudflared
+  The address is new every time, so a printed QR code only keeps working when Pettis is on a real website address.
 "@

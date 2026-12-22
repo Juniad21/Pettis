@@ -1,5 +1,7 @@
 // Module 3 (Tele-Vet Consultation and Pet Adoption): labels, colours and small helpers shared by the pages.
 
+import { formatDay } from '@/lib/dateFormat';
+
 export const VET_DISCLAIMER =
   'Online advice does not replace an in-person examination. In an emergency visit a vet immediately.';
 
@@ -10,47 +12,47 @@ export const ADOPTION_NOTICE = [
 ];
 
 export const CONSULTATION_STATUS = {
-  REQUESTED: { label: 'Requested', chip: 'bg-amber-50 text-amber-700' },
-  ACCEPTED: { label: 'Accepted', chip: 'bg-emerald-50 text-emerald-700' },
-  DECLINED: { label: 'Declined', chip: 'bg-red-50 text-red-700' },
-  COMPLETED: { label: 'Completed', chip: 'bg-sky-50 text-sky-700' },
+  REQUESTED: { label: 'Requested', chip: 'bg-sun-50 text-sun-700' },
+  ACCEPTED: { label: 'Accepted', chip: 'bg-mint-100 text-brand-800' },
+  DECLINED: { label: 'Declined', chip: 'bg-danger-50 text-danger-700' },
+  COMPLETED: { label: 'Completed', chip: 'bg-info-50 text-info-700' },
   CANCELLED: { label: 'Cancelled', chip: 'bg-slate-100 text-slate-600' },
 };
 
 export const CONSULTATION_TABS = ['ALL', 'REQUESTED', 'ACCEPTED', 'COMPLETED', 'DECLINED', 'CANCELLED'];
 
 export const LISTING_STATUS = {
-  AVAILABLE: { label: 'Available', chip: 'bg-emerald-50 text-emerald-700' },
-  PENDING: { label: 'On hold', chip: 'bg-amber-50 text-amber-700' },
-  ADOPTED: { label: 'Adopted', chip: 'bg-sky-50 text-sky-700' },
+  AVAILABLE: { label: 'Available', chip: 'bg-mint-100 text-brand-800' },
+  PENDING: { label: 'On hold', chip: 'bg-sun-50 text-sun-700' },
+  ADOPTED: { label: 'Adopted', chip: 'bg-info-50 text-info-700' },
   WITHDRAWN: { label: 'Withdrawn', chip: 'bg-slate-100 text-slate-600' },
 };
 
 export const REQUEST_STATUS = {
-  PENDING: { label: 'Pending', chip: 'bg-amber-50 text-amber-700' },
-  ACCEPTED: { label: 'Accepted', chip: 'bg-emerald-50 text-emerald-700' },
-  DECLINED: { label: 'Declined', chip: 'bg-red-50 text-red-700' },
+  PENDING: { label: 'Pending', chip: 'bg-sun-50 text-sun-700' },
+  ACCEPTED: { label: 'Accepted', chip: 'bg-mint-100 text-brand-800' },
+  DECLINED: { label: 'Declined', chip: 'bg-danger-50 text-danger-700' },
   CANCELLED: { label: 'Cancelled', chip: 'bg-slate-100 text-slate-600' },
 };
 
 export const SPECIES = [
-  { value: 'DOG', label: 'Dog', emoji: '🐶' },
-  { value: 'CAT', label: 'Cat', emoji: '🐱' },
-  { value: 'BIRD', label: 'Bird', emoji: '🐦' },
-  { value: 'RABBIT', label: 'Rabbit', emoji: '🐰' },
-  { value: 'OTHER', label: 'Other', emoji: '🐾' },
+  { value: 'DOG', label: 'Dog', icon: 'dog' },
+  { value: 'CAT', label: 'Cat', icon: 'cat' },
+  { value: 'BIRD', label: 'Bird', icon: 'bird' },
+  { value: 'RABBIT', label: 'Rabbit', icon: 'rabbit' },
+  { value: 'OTHER', label: 'Other', icon: 'paw' },
 ];
 
 export const GENDERS = [
   { value: 'MALE', label: 'Male' },
   { value: 'FEMALE', label: 'Female' },
-  { value: 'UNKNOWN', label: 'Unknown' },
+  { value: 'UNKNOWN', label: 'Not sure' },
 ];
 
 export const SIZES = [
-  { value: 'SMALL', label: 'Small' },
-  { value: 'MEDIUM', label: 'Medium' },
-  { value: 'LARGE', label: 'Large' },
+  { value: 'SMALL', label: 'Small', hint: 'Up to 10 kg' },
+  { value: 'MEDIUM', label: 'Medium', hint: '10 to 25 kg' },
+  { value: 'LARGE', label: 'Large', hint: 'Over 25 kg' },
 ];
 
 export function speciesMeta(value) {
@@ -87,14 +89,7 @@ export function formatFee(fee) {
   return `৳${Number(fee).toLocaleString()}`;
 }
 
-export function formatDate(iso) {
-  if (!iso) return '';
-  return new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
+export const formatDate = formatDay;
 
 /** Value for <input type="datetime-local"> min: now, in local time. */
 export function localDateTimeNow() {

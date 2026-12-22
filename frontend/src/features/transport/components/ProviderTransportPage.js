@@ -1,0 +1,311 @@
+// Ride requests for transport providers.
+// Feature: Pet Transport.
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { api } from '@/lib/api';
+import Tabs from '@/components/ui/Tabs';
+import { useAuth } from '@/lib/AuthContext';
+import { TRANSPORT_STATUS, formatPrice, numberOrNull, vehicleLabel } from '@/features/bookings/utils/serviceFormat';
+import { EmptyState, ErrorBanner, FieldError, ModuleHeader, Pager, StatusChip } from '@/components/ui/CareUi';
+import Spinner from '@/components/ui/Spinner';
+import Emoji from '@/components/ui/Emoji';
+import DateTimeBadge from '@/components/ui/DateTimeBadge';
+
+const PAGE_SIZE = 20;
+
+export default function ProviderTransportPage() {
+  const { isProvider, providerType, loading: authLoading } = useAuth();
+  const [view, setView] = useState('board'); // 'board' | 'accepted'
+  const [city, setCity] = useState('');
+  const [appliedCity, setAppliedCity] = useState('');
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [accepting, setAccepting] = useState(null); // board item being accepted
+
+  const allowed = isProvider && providerType === 'TRANSPORT';
+
+  useEffect(() => {
+    if (authLoading || !allowed) {
+      setLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setLoading(true);
+    const params = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) });
+    if (view === 'board' && appliedCity) params.set('city', appliedCity);
+    const path = view === 'board' ? '/api/transport/board' : '/api/transport/accepted';
+    api(`${path}?${params}`)
+      .then((res) => {
+        if (cancelled) return;
+        setData(res);
+        setError('');
+      })
+      .catch((e) => !cancelled && setError(e.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, allowed, view, appliedCity, page, reloadKey]);
+
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  function switchView(v) {
+    setView(v);
+    setPage(0);
+    setData(null);
+  }
+
+  function search(e) {
+    e.preventDefault();
+    setPage(0);
+    setAppliedCity(city.trim());
+  }
+
+  if (authLoading) return <Spinner />;
+  if (!allowed) {
+    return (
+      <EmptyState emoji="lock" title="Transport providers only">
+        The transport board is for pet transport provider accounts.
+      </EmptyState>
+    );
+  }
+
+  const items = data?.items || [];
+
+  return (
+    <div className="space-y-6">
+      <ModuleHeader
+        icon="van"
+        tone="blue"
+        title="Transport jobs"
+        subtitle="Pet owners who need a ride. The first provider to accept gets the job."
+      />
+
+      <Tabs
+        label="Jobs"
+        value={view}
+        onChange={switchView}
+        tabs={[
+          { value: 'board', label: 'Open requests', icon: 'van' },
+          { value: 'accepted', label: 'My jobs', icon: 'check' },
+        ]}
+      />
+
+      {view === 'board' && (
+        <form onSubmit={search} className="card flex flex-wrap items-end gap-3 p-4">
+          <div className="min-w-[12rem] flex-1">
+            <label className="label" htmlFor="tb-city">
+              City
+            </label>
+            <input
+              id="tb-city"
+              className="input"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="e.g. Dhaka (matches the pickup address)"
+              maxLength={80}
+            />
+          </div>
+          <button type="submit" className="btn-primary">
+            <Emoji name="search" size={20} decorative /> Show jobs
+          </button>
+          <button type="button" className="btn-outline" onClick={reload}>
+            Refresh
+          </button>
+        </form>
+      )}
+
+      <ErrorBanner message={error} onRetry={reload} />
+
+      {loading && !data ? (
+        <Spinner />
+      ) : items.length === 0 && !error ? (
+        <EmptyState emoji="van" title={view === 'board' ? 'No open requests' : 'No accepted jobs yet'}>
+          {view === 'board'
+            ? 'New requests from pet owners show up here. You also get a notification for requests in your city.'
+            : 'Jobs you accept from the board appear here with the owner’s phone number.'}
+        </EmptyState>
+      ) : view === 'board' ? (
+        <ul className={`space-y-3 ${loading ? 'opacity-60' : ''}`}>
+          {items.map((r) => (
+            <li key={r.id} className="card space-y-2 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-bold text-brand-900">
+                    {r.petSpecies} · {r.petName}
+                    {r.petWeightKg != null && <span className="font-normal text-slate-600"> · {r.petWeightKg} kg</span>}
+                  </h3>
+                  <p className="text-sm text-slate-700">
+                    {r.pickupAddress} → {r.destinationAddress}
+                  </p>
+                  <p className="text-sm text-slate-600">
+                    Pickup <DateTimeBadge value={r.pickupTime} variant="text" /> · {vehicleLabel(r.vehiclePreference)}
+                    {r.needsCarrier && ' · needs a carrier'}
+                    {r.ownerRidesAlong && ' · owner rides along'} · by {r.ownerName}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-slate-800">
+                    {r.budgetAmount != null ? `Budget ${formatPrice(r.budgetAmount)}` : 'No budget given'}
+                  </p>
+                  <DateTimeBadge value={r.pickupTime} column className="mt-1 justify-end" />
+                </div>
+              </div>
+              {r.specialNeeds && (
+                <p className="rounded-lg bg-sun-50 px-3 py-2 text-sm text-sun-700"><Emoji name="warning" decorative /> {r.specialNeeds}</p>
+              )}
+              <button type="button" className="btn-accent" onClick={() => setAccepting(r)}>
+                <Emoji name="van" size={20} decorative /> Take this job
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className={`space-y-3 ${loading ? 'opacity-60' : ''}`}>
+          {items.map((t) => (
+            <li key={t.id}>
+              <Link href={`/transport/${t.id}`} className="card block space-y-1 p-4 transition hover:shadow-lg">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-bold text-brand-900">
+                    {t.pet.species} · {t.pet.name}
+                  </h3>
+                  <StatusChip meta={TRANSPORT_STATUS} value={t.status} />
+                </div>
+                <p className="text-sm text-slate-700">
+                  {t.pickupAddress} → {t.destinationAddress}
+                </p>
+                <p className="text-sm text-slate-600">
+                  Pickup <DateTimeBadge value={t.pickupTime} variant="text" /> · your price {formatPrice(t.quotedPrice)}
+                </p>
+                <p className="text-sm font-semibold text-brand-800">
+                  {t.ownerName} · <Emoji name="phone" decorative /> {t.contactPhone}
+                </p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Pager page={page} totalPages={data?.totalPages} onChange={setPage} />
+
+      {accepting && (
+        <AcceptDialog
+          request={accepting}
+          onClose={() => setAccepting(null)}
+          onAccepted={() => {
+            setAccepting(null);
+            switchView('accepted');
+          }}
+          onGone={() => {
+            setAccepting(null);
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function AcceptDialog({ request: r, onClose, onAccepted, onGone }) {
+  const [price, setPrice] = useState(r.budgetAmount != null ? String(r.budgetAmount) : '');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [taken, setTaken] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setFieldErrors({});
+    try {
+      await api(`/api/transport/${r.id}/accept`, {
+        method: 'PATCH',
+        body: { quotedPrice: numberOrNull(price), providerNote: note },
+      });
+      onAccepted();
+    } catch (err) {
+      setError(err.message);
+      setFieldErrors(err.fieldErrors || {});
+      if (err.status === 409 || err.status === 404) setTaken(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="accept-title"
+      onClick={onClose}
+    >
+      <form onSubmit={submit} className="card w-full max-w-md space-y-4 p-5" onClick={(e) => e.stopPropagation()}>
+        <h2 id="accept-title" className="text-lg font-bold text-brand-900">
+          Accept transport for {r.petName}
+        </h2>
+        <p className="text-sm text-slate-600">
+          {r.pickupAddress} → {r.destinationAddress}
+          <br />
+          Pickup <DateTimeBadge value={r.pickupTime} variant="text" />
+        </p>
+        <div>
+          <label className="label" htmlFor="acc-price">
+            Your price (৳)
+          </label>
+          <input
+            id="acc-price"
+            className="input"
+            type="number"
+            min={0}
+            step="0.01"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            required
+          />
+          <FieldError errors={fieldErrors} name="quotedPrice" />
+        </div>
+        <div>
+          <label className="label" htmlFor="acc-note">
+            Note to the owner (optional)
+          </label>
+          <input
+            id="acc-note"
+            className="input"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={300}
+            placeholder="e.g. AC car with a large crate"
+          />
+          <FieldError errors={fieldErrors} name="providerNote" />
+        </div>
+        {error && Object.keys(fieldErrors).length === 0 && (
+          <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>
+        )}
+        <p className="text-sm text-slate-600">
+          After you accept, you will see the owner&rsquo;s phone number. Please keep it private.
+        </p>
+        <div className="flex gap-2">
+          {taken ? (
+            <button type="button" className="btn-primary" onClick={onGone}>
+              Back to the board
+            </button>
+          ) : (
+            <button type="submit" className="btn-primary" disabled={busy}>
+              {busy ? 'Accepting...' : 'Accept job'}
+            </button>
+          )}
+          <button type="button" className="btn-outline" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

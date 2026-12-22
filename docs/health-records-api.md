@@ -170,7 +170,7 @@ Put the returned `url` in `attachmentUrl` when you create or update the record. 
 
 ## Database
 
-The table is created by Hibernate (`spring.jpa.hibernate.ddl-auto=update`) from `model/HealthRecord.java`, which is the source of truth. A matching hand-written script is in [sql/health-records-schema.sql](sql/health-records-schema.sql) (documentation and fallback only), and demo data is in [sql/health-records-seed.sql](sql/health-records-seed.sql).
+The table is created by Hibernate (`spring.jpa.hibernate.ddl-auto=update`) from `healthrecords/model/HealthRecord.java`, which is the source of truth. A matching hand-written script is in [sql/health-records-schema.sql](sql/health-records-schema.sql) (documentation and fallback only), and demo data is in [sql/health-records-seed.sql](sql/health-records-seed.sql).
 
 ### `health_records`
 

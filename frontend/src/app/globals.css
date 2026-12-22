@@ -2,29 +2,156 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Design rules: 16px text, 44px tap targets, rounded-2xl cards, soft shadows, a visible focus ring. */
 @layer base {
+  html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem; /* links inside a page stop below the sticky top bar */
+  }
+  html.dark {
+    color-scheme: dark; /* scroll bars, date pickers and checkboxes follow too */
+  }
   body {
-    @apply bg-canvas text-slate-800 antialiased;
+    @apply bg-canvas text-base text-slate-800 antialiased;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-600 ring-offset-2;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl bg-white shadow-card ring-1 ring-black/5;
+    /* 92%: the pets behind the page shine through a little, the words stay easy to read */
+    @apply rounded-2xl bg-white/[0.92] shadow-card ring-1 ring-black/5;
+  }
+  /* A card that is a link or a button */
+  .card-link {
+    @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-lift focus-visible:-translate-y-0.5 focus-visible:shadow-lift;
   }
   .input {
-    @apply w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20;
+    @apply min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base text-slate-800 placeholder:text-slate-500 hover:border-brand-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/30;
+  }
+  .input[aria-invalid='true'] {
+    @apply border-danger-600 bg-danger-50;
   }
   .label {
-    @apply mb-1 block text-xs font-semibold text-slate-600;
+    @apply mb-1.5 block text-sm font-semibold text-slate-700;
+  }
+  .hint {
+    @apply mt-1 text-sm text-slate-600;
+  }
+  .field-error {
+    @apply mt-1 text-sm font-medium text-danger-700;
+  }
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-base font-bold transition duration-150 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply btn bg-brand-700 text-white shadow-sm hover:bg-brand-800 hover:shadow-card;
+  }
+  .btn-accent {
+    @apply btn bg-accent-600 text-white shadow-sm hover:bg-accent-700 hover:shadow-card;
+  }
+  .btn-danger {
+    @apply btn bg-danger-600 text-white shadow-sm hover:bg-danger-700 hover:shadow-card;
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60;
+    @apply btn border-2 border-brand-200 bg-white px-4 py-2 text-sm text-brand-800 hover:border-brand-400 hover:bg-mint-50;
+  }
+  .btn-lg {
+    @apply min-h-[56px] rounded-2xl px-6 text-base sm:text-lg;
+  }
+  /* The buttons in a page header are the main actions of the page: big, and the first one orange */
+  .header-actions .btn-primary {
+    @apply btn-lg bg-accent-600 hover:bg-accent-700;
+  }
+  .header-actions .btn-outline {
+    @apply btn-lg;
+  }
+  form button[type='submit'].btn-primary {
+    @apply min-h-[52px] rounded-2xl px-6;
+  }
+  /* A button or link that looks like text but is still easy to tap. Not for links inside a sentence. */
+  .text-btn {
+    @apply inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-brand-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  /* A square button with only an icon. Give it an aria-label. */
+  .icon-btn {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[80] focus:rounded-xl focus:bg-brand-700 focus:px-5 focus:py-3 focus:font-bold focus:text-white;
   }
   .badge {
-    @apply inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide;
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold;
+  }
+  .section-title {
+    @apply text-xl font-extrabold text-brand-900;
+  }
+  /* Cards in as many columns as fit, so every screen width is used */
+  .auto-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  }
+  .auto-grid-wide {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
+  }
+  /* The slide bar below a slide deck */
+  .slide-bar {
+    @apply h-11 cursor-pointer appearance-none rounded-full bg-transparent;
+  }
+  .slide-bar::-webkit-slider-runnable-track {
+    @apply h-1.5 rounded-full bg-brand-200;
+  }
+  .slide-bar::-webkit-slider-thumb {
+    @apply -mt-[7px] h-5 w-14 appearance-none rounded-full bg-brand-700 shadow-card;
+  }
+  .slide-bar::-moz-range-track {
+    @apply h-1.5 rounded-full bg-brand-200;
+  }
+  .slide-bar::-moz-range-thumb {
+    @apply h-5 w-14 rounded-full border-0 bg-brand-700;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  /* Soft colours behind every page, see PetScene.js */
+  .pet-glow {
+    background: radial-gradient(60rem 42rem at 100% 0%, rgb(var(--surface-mint-200) / 0.8), transparent 70%),
+      radial-gradient(52rem 40rem at 0% 100%, rgb(var(--surface-accent-100) / 0.55), transparent 70%),
+      radial-gradient(44rem 34rem at 45% 45%, rgb(var(--surface-info-50) / 0.7), transparent 70%);
+  }
+}
+
+/* Maps keep their own layers to themselves, and get a dark look in dark mode */
+.leaflet-container {
+  isolation: isolate;
+}
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+/* The circle that opens when the theme changes, see lib/theme.js */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important; /* even 0.01ms delays the moment an opened menu can take the focus */
   }
 }

@@ -6,7 +6,9 @@ import { api, clearToken, getToken, setToken } from '@/lib/api';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  // user.role is "OWNER" or "VET" (from /api/auth/me, login and register)
+  // user.role is "OWNER", "VET", "PROVIDER" or "VOLUNTEER" (from /api/auth/me, login and register);
+  // user.providerType is VET_CLINIC, GROOMING, TRAINING or TRANSPORT for PROVIDER accounts, otherwise null
+
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -50,8 +52,28 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  /** Saves account settings ({ emailNotifications }) and updates the user everywhere on the page. */
+  const saveSettings = useCallback(async (settings) => {
+    const me = await api('/api/auth/me/settings', { method: 'PATCH', body: settings });
+    setUser(me);
+    return me;
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, isVet: user?.role === 'VET', loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        isVet: user?.role === 'VET',
+        isProvider: user?.role === 'PROVIDER',
+        isVolunteer: user?.role === 'VOLUNTEER',
+        providerType: user?.providerType || null,
+        loading,
+        login,
+        register,
+        logout,
+        saveSettings,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

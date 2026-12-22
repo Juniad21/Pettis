@@ -134,15 +134,15 @@ boundary), the same as the other in-memory limiters in the project.
 
 ## Code
 
-- Backend: `model/Community*.java`, `model/Direct*.java`, `model/UserBlock.java`; repositories
+- Backend: `communities/model/Community*.java`, `messaging/model/Direct*.java`, `messaging/model/UserBlock.java`; repositories
   `Community*Repository`, `Direct*Repository`, `UserBlockRepository`, `CommunityUserRepository` (read-only user
-  lookups, so `UserRepository` is untouched); `dto/CommunityDtos.java`, `dto/MessagingDtos.java`; services
+  lookups, so `UserRepository` is untouched); `communities/dto/CommunityDtos.java`, `messaging/dto/MessagingDtos.java`; services
   `CommunityService`, `DiscussionService`, `MessagingService`, `CommunitySeeder`, `CommunitySupport`,
   `CommunityRateLimiter` (+ `DirectMessageRateLimiter`, `CommunityThreadRateLimiter`); controllers
-  `CommunityController`, `DiscussionController`, `MessagingController`; `exception/CommunityFieldException` and
+  `CommunityController`, `DiscussionController`, `MessagingController`; `communities/exception/CommunityFieldException` and
   `CommunityExceptionHandler` (field errors and bad query parameters, only for these three controllers).
-- Frontend: `src/app/(app)/communities/**`, `src/components/communities/*`, `src/lib/communityFormat.js`, and
-  one line in `src/components/navItems.js`.
+- Frontend: `src/app/(app)/communities/**`, `src/features/communities/components/*`, `src/features/communities/utils/communityFormat.js`, and
+  one line in `src/components/nav/menuConfig.js`.
 - Tests: `backend/src/test/java/com/pettis/CommunityUnitTests.java` with the in-memory `CommunityFakes`.
 
 ## How to test by hand

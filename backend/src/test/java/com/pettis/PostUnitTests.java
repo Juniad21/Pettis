@@ -9,18 +9,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.pettis.dto.PetPostDtos;
-import com.pettis.dto.PetPostDtos.*;
-import com.pettis.exception.ApiException;
-import com.pettis.exception.PostFieldException;
-import com.pettis.model.Pet;
-import com.pettis.model.PostMediaType;
-import com.pettis.model.PostReportReason;
-import com.pettis.model.User;
-import com.pettis.service.InteractionService;
-import com.pettis.service.PostMediaService;
-import com.pettis.service.PostRateLimiter;
-import com.pettis.service.PostService;
+import com.pettis.auth.model.User;
+import com.pettis.common.exception.ApiException;
+import com.pettis.common.ratelimit.PostRateLimiter;
+import com.pettis.petid.model.Pet;
+import com.pettis.posts.dto.PetPostDtos;
+import com.pettis.posts.dto.PetPostDtos.*;
+import com.pettis.posts.exception.PostFieldException;
+import com.pettis.posts.model.PostMediaType;
+import com.pettis.posts.model.PostReportReason;
+import com.pettis.posts.service.InteractionService;
+import com.pettis.posts.service.PostMediaService;
+import com.pettis.posts.service.PostService;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.io.ByteArrayInputStream;
@@ -161,7 +161,7 @@ class PostUnitTests {
         PostFieldException bigImage = assertThrows(PostFieldException.class,
                 () -> m.upload(f.alice.getId(), "image/jpeg", "a.jpg", -1, new ByteArrayInputStream(big)));
         assertEquals(PostMediaService.TOO_LARGE_IMAGE, bigImage.getFieldErrors().get("file"));
-        assertDoesNotThrow(() -> PostMediaService.checkSize(PostMediaType.VIDEO, PostMediaService.MAX_IMAGE_BYTES * 4));
+        assertDoesNotThrow(() -> PostMediaService.checkSize(PostMediaType.VIDEO, PostMediaService.MAX_IMAGE_BYTES * 3));
         assertDoesNotThrow(() -> PostMediaService.checkSize(PostMediaType.IMAGE, PostMediaService.MAX_IMAGE_BYTES));
 
         // Content must match the type; empty files are refused

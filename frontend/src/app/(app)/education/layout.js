@@ -1,4 +1,4 @@
-import { EDUCATION_FONT_STACK } from '@/lib/educationFormat';
+import { EDUCATION_FONT_STACK } from '@/features/education/utils/educationFormat';
 
 /**
  * Education Hub pages only: a font stack that includes system Bangla and Devanagari fonts, and a little more

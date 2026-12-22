@@ -15,7 +15,7 @@ and contact details. Anyone logged in can search the board, open a report, see *
 | Edit | `/lost-found/{id}/edit` | Same form, owner only |
 | Compare | `/lost-found/compare?ids=1,2,3` | 2-3 reports side by side; matching rows green, differing rows amber |
 
-Code: `frontend/src/app/(app)/lost-found/`, `frontend/src/components/lostfound/`, `frontend/src/lib/lostFoundFormat.js`.
+Code: `frontend/src/app/(app)/lost-found/`, `frontend/src/features/lostfound/components/`, `frontend/src/features/lostfound/utils/lostFoundFormat.js`.
 
 ## Data flow
 
@@ -27,10 +27,10 @@ Next.js page ──> /api/lost-found/* (PetReportController, JWT required)
                    └─> LostFoundWeatherService ──> Open-Meteo forecast API (+ geocoding API if no coordinates)
 ```
 
-Backend classes: `model/PetReport` (+ enums `PetReportType`, `PetReportStatus`, `PetReportSize`, `PetReportGender`),
-`repository/PetReportRepository`, `dto/PetReportDtos`, `service/PetReportService`, `service/PetReportPhotoService`,
-`service/LostFoundWeatherService`, `config/LostFoundWeatherProperties`, `controller/PetReportController`,
-`exception/PetReportFieldException` + `exception/LostFoundExceptionHandler` (field errors for this controller only).
+Backend classes: `lostfound/model/PetReport` (+ enums `PetReportType`, `PetReportStatus`, `PetReportSize`, `PetReportGender`),
+`lostfound/repository/PetReportRepository`, `lostfound/dto/PetReportDtos`, `lostfound/service/PetReportService`, `lostfound/service/PetReportPhotoService`,
+`lostfound/external/LostFoundWeatherService`, `lostfound/external/LostFoundWeatherProperties`, `lostfound/controller/PetReportController`,
+`lostfound/exception/PetReportFieldException` + `lostfound/exception/LostFoundExceptionHandler` (field errors for this controller only).
 Every name is prefixed `PetReport` or `LostFound` so it cannot collide with other Module 2 features.
 
 ## Endpoints
@@ -50,7 +50,7 @@ All under `/api/lost-found`, login required (`401` otherwise). Errors use `{"mes
 | GET | `/compare?ids=1,2[,3]` | `{reports, fields: [{field, label, values, flag: MATCH|DIFFERENT|UNKNOWN}]}` |
 | GET | `/reports/{id}/weather` | Search conditions at the report's location. Always `200` for an existing report |
 | GET | `/weather?lat=&lng=` | Search conditions for the form |
-| POST | `/photo` | Multipart `file`. Same rules as pet photos: JPG/PNG/WEBP/GIF, max 5 MB. Returns `{url}` |
+| POST | `/photo` | Multipart `file`. Same rules as pet photos: JPG/PNG/WEBP, max 8 MB. Returns `{url}` |
 
 ## Table `pet_reports`
 

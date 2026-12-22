@@ -25,21 +25,24 @@ pettis/
 │   ├── pom.xml
 │   ├── .env.example    copy to backend/.env
 │   └── src/main/java/com/pettis/
-│       ├── config/       security, CORS, typed settings
-│       ├── security/     JWT service + filter
-│       ├── model/        JPA entities
-│       ├── repository/   Spring Data repositories
-│       ├── dto/          request/response records
-│       ├── service/      business logic + external API clients
-│       ├── controller/   REST endpoints
-│       └── exception/    JSON error handling
+│       ├── common/       settings, security, errors, notifications, limits, photo storage
+│       ├── demo/         demo data
+│       └── <feature>/    controller, service, repository, model, dto, exception, external
 ├── frontend/           Next.js app
 │   └── src/
-│       ├── app/          pages (login, register, dashboard, public pet page)
-│       ├── components/   shared UI
-│       └── lib/          API client, auth context
+│       ├── app/          thin route files, one per web address
+│       ├── features/     one folder per feature: components, api, hooks, utils, external
+│       ├── components/   the menu (nav/) and shared building blocks (ui/)
+│       └── lib/          API client, login state, shared helpers
+├── docs/               feature map, API and feature notes
 └── docker-compose.yml  local PostgreSQL
 ```
+
+## Find the code of a feature
+
+The code is grouped by feature, not by type. Open `com.pettis.<feature>` in the backend and `features/<feature>` in the
+frontend to see everything that belongs together. [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md) lists every feature with its
+owner, folders, pages, tables, endpoints and external services.
 
 ## Getting started
 
@@ -96,10 +99,14 @@ Each user gets a private random topic at registration (shown on the dashboard).
 
 ### Testing the QR code on a phone
 
-The QR encodes `FRONTEND_URL/pet/<tagCode>`. For a real phone scan, put your laptop's LAN IP in `backend/.env`
-(`FRONTEND_URL=http://192.168.x.x:3000`, `BACKEND_URL=http://192.168.x.x:8080`), set the same IP in
-`frontend/.env.local` (`NEXT_PUBLIC_API_URL`), and restart both servers. Phone and laptop must be on the same Wi-Fi.
-The "Share my location" button needs HTTPS on most phones, so use a tunnel such as ngrok if you want to demo that part.
+A phone cannot open `localhost`, so the backend finds an address that works (`SiteAddress.java`), in this order:
+
+1. `FRONTEND_URL` (or `APP_PUBLIC_BASE_URL`), when it is a real website address. Use this for tags you print.
+2. The tunnel that is running now: `powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1`. Works from any phone.
+3. The Wi-Fi address of this computer. Works for a phone on the same Wi-Fi, with nothing to set up.
+
+Nothing has to be restarted. The tunnel gets a new address every time, so a printed tag stops working when it stops.
+The "Share my location" button needs HTTPS on most phones: use the tunnel for that part.
 
 ## REST API (Stage 1)
 

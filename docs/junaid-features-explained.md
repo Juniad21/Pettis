@@ -2,6 +2,7 @@
 
 **What this covers:** Module 1 (Smart Pet ID with Scan Alerts), Module 2 (Lost & Found) and the link between them (QR scan of a missing pet).
 **Branch read:** `feature/2-lost-found` (latest commit `0ef4978`). Every code excerpt below is copied from this branch, with its file path and line numbers.
+**Newer layout:** the code has since been grouped by feature. The paths and line numbers below belong to that older commit; see [FEATURE_MAP.md](FEATURE_MAP.md) for where each file is now.
 **Secrets:** no `.env` file was opened. Configuration is shown by variable **name** only (for example `DB_URL`, `CLOUDINARY_API_SECRET`, `NTFY_BASE_URL`), never by value.
 
 ---
@@ -185,7 +186,7 @@ Components: `components/PetForm.js` (form + live tag preview), `components/PetCa
 
 All Lost & Found pages are inside `(app)`, so they need login. Components are in `frontend/src/components/lostfound/`: `PetReportForm`, `PetReportCard`, `CompareTable`, `MatchList`, `WeatherAdviceCard`, `LostFoundActivityTab`, `LostFoundResolveDialog`, `LostFoundScanBanner`, `LostFoundSightingSheet`, `LostFoundPetStatus`, `MissingBadge`, `ReportPetLink`. Helpers: `frontend/src/lib/lostFoundFormat.js`, `frontend/src/lib/lostFoundLinks.js`.
 
-The navbar entries come from `frontend/src/components/navItems.js` ("Pet ID" -> `/dashboard`, "Lost & Found" -> `/lost-found`).
+The menu entries come from `frontend/src/components/nav/menuConfig.js` ("My Pets" -> `/dashboard`, "Lost and Found" -> `/lost-found`).
 
 ## B2. The api() helper: one function for every request
 

@@ -50,7 +50,7 @@ update, delete and resolve. List items mask the phone and omit the email; full c
 | GET | `/api/lost-found/compare?ids=1,2,3` | - | `200 {reports: [PetReportSummary], fields: [{field, label, values, flag: MATCH\|DIFFERENT\|UNKNOWN}]}` | `400` (not 2-3 distinct ids), `401`, `404` |
 | GET | `/api/lost-found/reports/{id}/weather` | - | `200 {available, message, level: GOOD\|CAUTION\|POOR, reasons, tips, temperatureC, apparentTemperatureC, windKmh, precipitationMm, rainProbability, weatherCode, conditions, bestWindowStart, bestWindowEnd, bestWindowLevel, placeName, latitude, longitude, attribution}` | `401`, `404` |
 | GET | `/api/lost-found/weather?lat=&lng=` | - | `200 WeatherAdvice` | `400`, `401` |
-| POST | `/api/lost-found/photo` | multipart `file` (JPG, PNG, WEBP, GIF; max 5 MB) | `200 {url}` | `400`, `401`, `413` |
+| POST | `/api/lost-found/photo` | multipart `file` (JPG, PNG, WEBP; max 8 MB) | `200 {url}` | `400`, `401`, `413` |
 
 ## QR scan + Lost & Found link (Junaid)
 
@@ -179,7 +179,7 @@ a post hidden by 3+ reports (for everyone but its author) are all `404`. Limits 
 | GET | `/api/pet-posts?species=&tag=&q=&mine=&saved=&page=&size=` | - | `200 PostPage`, newest first; `size` 1-50, default 12 | `400` (`fieldErrors`), `401` |
 | GET | `/api/pet-posts/mine?page=&size=` | - | `200 PostPage` (the caller's posts, hidden ones included with `hiddenUnderReview: true`) | `400`, `401` |
 | GET | `/api/pet-posts/saved?page=&size=` | - | `200 PostPage` (posts the caller saved) | `400`, `401` |
-| POST | `/api/pet-posts/media` | raw file body with its `Content-Type` (photos and videos), or multipart `file` (photos up to 5 MB); optional `?filename=` | `201 {type, url, publicId, contentType, size}` | `400` (`fieldErrors.file`: type or content), `401`, `413` (photo over 5 MB, video over 25 MB), `429` |
+| POST | `/api/pet-posts/media` | raw file body with its `Content-Type` (photos and videos), or multipart `file` (photos up to 8 MB); optional `?filename=` | `201 {type, url, publicId, contentType, size}` | `400` (`fieldErrors.file`: type or content), `401`, `413` (photo over 8 MB, video over 25 MB), `429` |
 | POST | `/api/pet-posts` | `{caption (1-2000), petId?, petName? (60), species? (40), tags? [max 5], media? [{type, url, publicId?}] (max 6, max 1 VIDEO)}` | `201 PostView` | `400` (`fieldErrors.caption\|petId\|tags\|media`), `401`, `429` |
 | GET | `/api/pet-posts/{id}` | - | `200 PostView` | `401`, `404` |
 | PUT | `/api/pet-posts/{id}` | `{caption, tags?, media? [{id?, type, url, publicId?}]}` (`media` null = unchanged) | `200 PostView` | `400`, `401`, `404` (not the author) |
@@ -206,7 +206,7 @@ removes it). A group chat is for members only (`403 "Join this community to use 
 | Method | Path | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
 | GET | `/api/messenger/overview` | - | `200 {conversations: [ConversationView], rooms: [{communityId, name, topic, myRole, unreadCount, lastMessage, lastSender, lastMessageAt}], directUnread, roomUnread, notificationsUnread}` | `401` |
-| POST | `/api/messenger/media?filename=` | raw file body (`Content-Type` image/jpeg, image/png, image/webp up to 5 MB; video/mp4, video/webm up to 25 MB) or multipart `file` | `200 {type, url, publicId, contentType, size}` (send `url` and `publicId` in the message) | `400`, `401`, `429` (20 uploads per 10 minutes), `500` (the file could not be saved). Stored on Cloudinary when configured, otherwise in the backend's local `./uploads` folder |
+| POST | `/api/messenger/media?filename=` | raw file body (`Content-Type` image/jpeg, image/png, image/webp up to 8 MB; video/mp4, video/webm up to 25 MB) or multipart `file` | `200 {type, url, publicId, contentType, size}` (send `url` and `publicId` in the message) | `400`, `401`, `429` (20 uploads per 10 minutes), `500` (the file could not be saved). Stored on Cloudinary when configured, otherwise in the backend's local `./uploads` folder |
 | GET | `/api/presence?userIds=1,2` | - | `200 [{userId, online, lastSeenAt}]` (no `userIds`: your conversation partners; max 100) | `400`, `401` |
 | POST | `/api/presence/heartbeat` | `{kind: dm\|room, id}` or empty | `204` (polling fallback: online and which chat is open) | `401` |
 | GET | `/api/messages/conversations/{id}/messages` | - | as before, with the new message fields | `400`, `401`, `404` |

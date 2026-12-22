@@ -1,21 +1,12 @@
+import { formatDayTime, relativeTime } from '@/lib/dateFormat';
+
+/** Plain-text date and time. On a page prefer <DateTimeBadge value={iso} />. */
 export function formatDateTime(iso) {
-  if (!iso) return '';
-  return new Date(iso).toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return iso ? formatDayTime(iso) : '';
 }
 
 export function timeAgo(iso) {
-  if (!iso) return 'Never';
-  const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-  if (diff < 60) return 'Just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} hr ago`;
-  return formatDateTime(iso);
+  return iso ? relativeTime(iso) : 'Never';
 }
 
 export function ageLabel(years) {

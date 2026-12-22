@@ -1,11 +1,6 @@
-import CommunityNav from '@/components/communities/CommunityNav';
+import SocialShell from '@/features/communities/components/SocialShell';
 
-/** Every Communities page gets the "Communities / Messages" tabs. */
+/** Communities and messages share their chats, groups and the small chat window. */
 export default function CommunitiesLayout({ children }) {
-  return (
-    <>
-      <CommunityNav />
-      {children}
-    </>
-  );
+  return <SocialShell>{children}</SocialShell>;
 }
