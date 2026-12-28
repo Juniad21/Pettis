@@ -20,4 +20,6 @@ public interface PetSightingRepository extends JpaRepository<PetSighting, Long> 
     Optional<PetSighting> findFirstByPetIdOrderByCreatedAtDesc(Long petId);
 
     boolean existsByPetIdAndCreatedAtGreaterThanEqual(Long petId, Instant from);
+
+    // MODIFY: for example, unread messages of one report:  long countByReportIdAndSeenByOwnerFalse(Long reportId);
 }

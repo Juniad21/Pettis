@@ -19,6 +19,7 @@ export default function QrCode({ value, label, className = 'h-36 w-36' }) {
       </span>
     );
   }
+  // MODIFY: the colour of the QR is fill below. Keep it dark, or phones cannot read it.
   return (
     <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} shapeRendering="crispEdges" className={`block bg-paper ${className}`}>
       <path d={path} fill="#000000" />

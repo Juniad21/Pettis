@@ -1,5 +1,7 @@
 // The vet directory and vet profiles.
 // Feature: Tele-Vet.
+// FLOW: VetController -> a method here -> VetProfileRepository -> toCard, publicProfile or toOwnView -> JSON.
+// A vet profile row is first made in AuthService, when a vet registers.
 package com.pettis.televet.service;
 
 import com.pettis.auth.model.User;
@@ -86,6 +88,7 @@ public class VetProfileService {
             String like = "%" + escapeLike(spec.toLowerCase()) + "%";
             where = where.and((root, cq, cb) -> cb.like(cb.lower(root.<String>get("specialization")), like, '\\'));
         }
+        // MODIFY: a new filter is one more "if" with where.and(...). Add the @RequestParam in VetController and the parameter above.
         if (Boolean.TRUE.equals(availableOnly)) {
             where = where.and((root, cq, cb) -> cb.isTrue(root.<Boolean>get("available")));
         }
@@ -98,6 +101,7 @@ public class VetProfileService {
      * Rating, then number of ratings, then experience (null as 0). Set inside the specification because the
      * expressions need coalesce; Spring Data drops it again for the count query.
      */
+    // MODIFY: the order of the vets is the orderBy below
     private static Specification<VetProfile> sortedByRating() {
         return (root, cq, cb) -> {
             Class<?> type = cq.getResultType();
@@ -167,12 +171,14 @@ public class VetProfileService {
         if (languages != null && languages.length() > 120) {
             problems.put("languages", "Languages must be at most 120 characters");
         }
+        // MODIFY: a new check goes above this line, with the input name of VetProfilePage.js as the key
         if (!problems.isEmpty()) {
             throw new CareFieldException(problems);
         }
         if (!license.equals(v.getLicenseNumber())) {
             v.setVerified(false); // a new license number has to be verified again
         }
+        // Copy to the entity and save. MODIFY: add  v.setClinicAddress(trim(req.clinicAddress()));
         v.setLicenseNumber(license);
         v.setClinicName(clinic);
         v.setSpecialization(specialization);

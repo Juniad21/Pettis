@@ -1,5 +1,6 @@
 // The page a finder sees after scanning a tag, with no login.
 // Feature: Smart Pet ID and scan alerts.
+// FLOW: a phone scans the QR -> /pet/{tagCode} (PublicPetPage.js) -> this controller -> ScanService -> pets, scan_alerts.
 package com.pettis.petid.controller;
 
 import com.pettis.petid.dto.AlertDtos.*;
@@ -44,11 +45,13 @@ public class PublicPetController {
         return scans.recordScan(tagCode, userAgent);
     }
 
+    // The finder shared a place (useFinder.js): it is added to the latest scan.
     @PostMapping("/{tagCode}/location")
     public void location(@PathVariable String tagCode, @Valid @RequestBody LocationRequest req) {
         scans.attachLocation(tagCode, req);
     }
 
+    // The QR as a PNG picture. The website itself draws the QR in the browser (lib/qrCode.js) with the same address inside.
     @GetMapping(value = "/{tagCode}/qr", produces = MediaType.IMAGE_PNG_VALUE)
     public ResponseEntity<byte[]> qr(@PathVariable String tagCode,
                                      @RequestParam(defaultValue = "false") boolean download,

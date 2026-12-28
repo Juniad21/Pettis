@@ -1,5 +1,7 @@
 // Consultations; only the owner and the vet can open them.
 // Feature: Tele-Vet.
+// FLOW: ConsultationController -> a method here -> repositories -> toView or toMessage -> JSON.
+// Status: REQUESTED -> ACCEPTED or DECLINED, ACCEPTED -> COMPLETED. The owner can cancel before it is completed.
 package com.pettis.televet.service;
 
 import com.pettis.auth.model.User;
@@ -62,6 +64,7 @@ public class ConsultationService {
     private static final Logger log = LoggerFactory.getLogger(ConsultationService.class);
 
     public static final String NOT_FOUND = "Consultation not found";
+    // MODIFY: the limits
     public static final int MAX_OPEN_PER_VET = 3;
     public static final int DEFAULT_SIZE = 20;
     public static final int MAX_SIZE = 50;
@@ -123,12 +126,14 @@ public class ConsultationService {
         } else if (concern.length() > 1000) {
             problems.put("concern", "Concern must be at most 1000 characters");
         }
+        // MODIFY: validation of a new field is one more "if" with problems.put("inputName", "message")
         if (req.preferredTime() != null && !req.preferredTime().isAfter(Instant.now())) {
             problems.put("preferredTime", "Preferred time must be in the future");
         }
         if (!problems.isEmpty()) {
             throw new CareFieldException(problems);
         }
+        // The form is fine: load the pet and the vet, check the vet's availability and the limits
         Pet pet = pets.findByIdAndOwner(req.petId(), user).orElseThrow(() -> ApiException.notFound("Pet not found"));
         VetProfile vetProfile = vetProfiles.findByUserIdWithUser(req.vetId())
                 .orElseThrow(() -> ApiException.notFound(VetProfileService.VET_NOT_FOUND));
@@ -145,6 +150,7 @@ public class ConsultationService {
         }
         limiter.check(Action.CONSULTATION_REQUEST, user.getId());
 
+        // Save the row, then tell the vet. MODIFY: a new value is one more setter here, e.g. c.setUrgent(...).
         Consultation c = new Consultation();
         c.setOwner(user);
         c.setVet(vet);
@@ -228,6 +234,17 @@ public class ConsultationService {
 
     // ---------- vet: accept, decline, complete, meeting link, pet file ----------
 
+    // Every action has the same steps: load (checks who may do it), check the status, change it, save, notify, toView.
+    // MODIFY: a new action follows them too:
+    //   @Transactional
+    //   public ConsultationView reopen(User user, Long id) {
+    //       Consultation c = loadForVet(user, id);
+    //       if (c.getStatus() != ConsultationStatus.COMPLETED) {
+    //           throw ApiException.badRequest("Only a completed consultation can be reopened");
+    //       }
+    //       c.setStatus(ConsultationStatus.ACCEPTED);
+    //       return toView(consultations.saveAndFlush(c), user);
+    //   }
     @Transactional
     public ConsultationView accept(User user, Long id) {
         Consultation c = loadForVet(user, id);
@@ -391,6 +408,7 @@ public class ConsultationService {
         return toView(loadForParticipant(user, id), user);
     }
 
+    // Patient communication: the browser asks every 5 seconds for messages newer than the last one it has
     @Transactional(readOnly = true)
     public List<MessageView> messages(User user, Long id, Long afterId) {
         Consultation c = loadForParticipant(user, id);
@@ -400,6 +418,7 @@ public class ConsultationService {
                 .toList();
     }
 
+    // Patient communication: check who, chat open and the text, then save the message and notify the other person
     @Transactional
     public MessageView send(User user, Long id, SendMessageRequest req) {
         Consultation c = loadForParticipant(user, id);
@@ -410,6 +429,7 @@ public class ConsultationService {
         String body = req.body() == null ? "" : req.body().trim();
         String imageUrl = VetProfileService.trim(req.imageUrl());
         Map<String, String> problems = new LinkedHashMap<>();
+        // MODIFY: the length limit is here, in ConsultationMessage.body and in MAX_LEN of ConsultationChat.js
         if (body.length() > 1000) {
             problems.put("body", "Message must be at most 1000 characters");
         }
@@ -557,6 +577,7 @@ public class ConsultationService {
         return out;
     }
 
+    // Entity -> response DTO, for the owner and the vet
     private ConsultationView toView(Consultation c, User viewer) {
         boolean owner = isOwner(c, viewer);
         VetProfile vp = vetProfiles.findByUser(c.getVet()).orElse(null);

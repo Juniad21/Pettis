@@ -1,5 +1,7 @@
 // Lost and found reports, photos and matches.
 // Feature: Lost and Found.
+// FLOW: LostFoundPage.js, PetReportForm.js, ReportDetailPage.js -> /api/lost-found/** -> this controller
+//       -> PetReportService -> PetReportRepository -> table pet_reports.
 package com.pettis.lostfound.controller;
 
 import com.pettis.auth.model.User;
@@ -64,11 +66,13 @@ public class PetReportController {
         return reports.mine(user);
     }
 
+    // One report for ReportDetailPage.js and the edit form
     @GetMapping("/reports/{id}")
     public PetReportResponse get(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return reports.get(user, id);
     }
 
+    // "Publish my report". @Valid runs the checks written in PetReportDtos.
     @PostMapping("/reports")
     @ResponseStatus(HttpStatus.CREATED)
     public PetReportResponse create(@AuthenticationPrincipal User user, @Valid @RequestBody PetReportRequest req) {
@@ -81,6 +85,7 @@ public class PetReportController {
         return reports.update(user, id, req);
     }
 
+    // Only the person who made the report: the service answers 404 for anyone else
     @DeleteMapping("/reports/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal User user, @PathVariable Long id) {
@@ -97,6 +102,7 @@ public class PetReportController {
         return link.resolve(user, id, req);
     }
 
+    // Reports of the opposite type that look like this one, each with a score
     @GetMapping("/reports/{id}/matches")
     public List<MatchResult> matches(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return reports.findMatches(user, id);
@@ -143,6 +149,11 @@ public class PetReportController {
         return new PhotoResponse(photos.upload(file));
     }
 
+    // MODIFY: a new endpoint goes here, for example only the user's open reports:
+    //   @GetMapping("/reports/mine/open")
+    //   public List<PetReportSummary> myOpen(@AuthenticationPrincipal User user) {
+    //       return reports.myOpen(user);   // write this method in PetReportService
+    //   }
     // Query parameters are parsed here so a bad value is a clear 400, not a generic error.
 
     private static Double decimal(String value, String name) {

@@ -1,5 +1,8 @@
 // Form to add or edit a report.
 // Feature: Lost and Found.
+// FLOW: input -> form state -> handleSubmit -> POST or PUT /api/lost-found/reports -> PetReportController -> PetReportService
+//       -> table pet_reports -> onSaved opens the report.
+// MODIFY: a new input has 4 places: validate (if it has a rule), useState, body in handleSubmit, the JSX.
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -35,6 +38,7 @@ function validate(form) {
   else if (!/^[0-9+()\-\s.]*$/.test(form.contactPhone)) errors.contactPhone = 'Phone may contain only digits, spaces, + - ( )';
   if (form.contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contactEmail.trim()))
     errors.contactEmail = 'Enter a valid email address';
+  // MODIFY: 1. check before sending:  if (form.reward !== '' && Number(form.reward) < 0) errors.reward = 'Reward cannot be negative';
   const hasLat = form.latitude !== '';
   const hasLng = form.longitude !== '';
   if (hasLat !== hasLng) errors[hasLat ? 'longitude' : 'latitude'] = 'Give both latitude and longitude, or neither';
@@ -65,6 +69,7 @@ export default function PetReportForm({ initial, defaultType = 'MISSING', defaul
     sizeLabel: initial?.sizeLabel || '',
     gender: initial?.gender || 'UNKNOWN',
     approxAgeYears: initial?.approxAgeYears ?? '',
+    // MODIFY: 2. start value:  reward: initial?.reward ?? '',
     description: initial?.description || '',
     distinguishingMarks: initial?.distinguishingMarks || '',
     photoUrl: initial?.photoUrl || '',
@@ -191,6 +196,7 @@ export default function PetReportForm({ initial, defaultType = 'MISSING', defaul
         sizeLabel: form.sizeLabel || null,
         gender: form.gender || 'UNKNOWN',
         approxAgeYears: form.approxAgeYears === '' ? null : Number(form.approxAgeYears),
+        // MODIFY: 3. send it, same name as in PetReportRequest:  reward: form.reward === '' ? null : Number(form.reward),
         description: form.description,
         distinguishingMarks: form.distinguishingMarks,
         photoUrl: form.photoUrl,
@@ -346,6 +352,12 @@ export default function PetReportForm({ initial, defaultType = 'MISSING', defaul
           {fieldError('distinguishingMarks')}
         </div>
 
+        {/* MODIFY: 4. the input itself:
+            <div>
+              <label className="label" htmlFor="lf-reward">Reward (optional)</label>
+              <input id="lf-reward" type="number" min={0} className="input" value={form.reward} onChange={set('reward')} />
+              {fieldError('reward')}
+            </div> */}
         {/* Where and when */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>

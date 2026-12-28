@@ -93,6 +93,9 @@ public class PetReport {
 
     private Double longitude;
 
+    // MODIFY: a new field is a new column, added by Hibernate at the next start. Keep it nullable for the old rows:
+    //   private Integer reward;
+    // Next: PetReportDtos -> PetReportService (apply, toResponse) -> PetReportForm.js -> ReportDetailPage.js.
     @Column(nullable = false, length = 100)
     private String contactName;
 

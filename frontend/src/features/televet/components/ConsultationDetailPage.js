@@ -1,5 +1,6 @@
 // One consultation with chat and rating.
 // Feature: Tele-Vet.
+// FLOW: GET /api/consultations/{id} -> page. The parts are ConsultationChat, VetActionsPanel and RatingBox (below).
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -44,6 +45,14 @@ export default function ConsultationDetailPage() {
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
+  // MODIFY: the function of a new button copies this one. The PATCH returns the changed consultation, setC shows it.
+  //   async function reopen() {
+  //     try {
+  //       setC(await api(`/api/consultations/${id}/reopen`, { method: 'PATCH' }));
+  //     } catch (e) {
+  //       setActionError(e.message);
+  //     }
+  //   }
   async function cancel() {
     if (!(await confirmAction('Cancel this consultation?'))) return;
     setActionError('');
@@ -146,6 +155,10 @@ export default function ConsultationDetailPage() {
           </p>
         )}
 
+        {/* MODIFY: new button. The condition says who sees it and when:
+            {isVetSide && c.status === 'COMPLETED' && (
+              <button type="button" className="btn-outline" onClick={reopen}>Reopen</button>
+            )} */}
         {isOwner && (c.status === 'REQUESTED' || c.status === 'ACCEPTED') && (
           <button type="button" className="btn-outline" onClick={cancel}>
             Cancel consultation
@@ -175,6 +188,7 @@ export default function ConsultationDetailPage() {
   );
 }
 
+// Stars and review of the owner: POST /api/consultations/{id}/rating
 function RatingBox({ consultation, onRated }) {
   const c = consultation;
   const [stars, setStars] = useState(0);

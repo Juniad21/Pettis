@@ -1,5 +1,6 @@
 // Lost and found reports and the match score between them.
 // Feature: Lost and Found.
+// FLOW: PetReportController -> a method here -> PetReportRepository -> toResponse (detail) or toSummary (list) -> JSON.
 package com.pettis.lostfound.service;
 
 import com.pettis.auth.model.User;
@@ -49,6 +50,7 @@ public class PetReportService {
     static final int NEAR_SCAN_LIMIT = 2000;
 
     // ---- Match score weights (sum = 100). Unknown optional parts are left out and the score is rescaled. ----
+    // MODIFY: how much each part counts for "Possible matches"
     public static final int W_COLOR = 25;
     public static final int W_DATE = 20;
     public static final int W_BREED = 15;
@@ -74,6 +76,7 @@ public class PetReportService {
 
     // ---------- CRUD ----------
 
+    // Limit -> copy the form -> only one open missing report per pet -> save -> tell people with similar reports
     @Transactional
     public PetReportResponse create(User user, PetReportRequest req) {
         if (reports.countByReporterAndStatus(user, PetReportStatus.OPEN) >= MAX_OPEN_REPORTS) {
@@ -132,6 +135,7 @@ public class PetReportService {
         }
     }
 
+    // findOwn answers 404 when the report belongs to someone else
     @Transactional
     public PetReportResponse update(User user, Long id, PetReportRequest req) {
         PetReport r = findOwn(user, id);
@@ -222,6 +226,12 @@ public class PetReportService {
         return toResponse(findAny(id), user);
     }
 
+    // MODIFY: a new list copies this method, for example with one more filter:
+    //   @Transactional(readOnly = true)
+    //   public List<PetReportSummary> myOpen(User user) {
+    //       return reports.findByReporterAndStatusOrderByCreatedAtDesc(user, PetReportStatus.OPEN).stream()
+    //               .map(r -> toSummary(r, user, null)).toList();
+    //   }
     @Transactional(readOnly = true)
     public List<PetReportSummary> mine(User user) {
         return reports.findMine(user).stream().map(r -> toSummary(r, user, null)).toList();
@@ -246,6 +256,7 @@ public class PetReportService {
         return LocalDate.now(ZoneId.of(props.timezone()));
     }
 
+    // Request DTO -> entity, used by create and update. MODIFY: a new field is one line:  r.setReward(req.reward());
     private void apply(PetReport r, User user, PetReportRequest req) {
         validate(req, today());
         if (req.petId() != null) {
@@ -276,6 +287,7 @@ public class PetReportService {
 
     /** Rules bean validation cannot express. Throws a 400 tied to the field. */
     public static void validate(PetReportRequest req, LocalDate today) {
+        // MODIFY: a rule with today's date or with two fields goes here. Rules for one field are annotations in PetReportDtos.
         if (req.eventDate() != null && req.eventDate().isAfter(today)) {
             throw new PetReportFieldException("eventDate", "The date cannot be in the future");
         }
@@ -360,6 +372,7 @@ public class PetReportService {
             if (status != null) {
                 p.add(cb.equal(root.get("status"), status));
             }
+            // MODIFY: a new filter is one more p.add(...), plus a value in SearchFilters and a @RequestParam in the controller
             if (species != null && !species.isBlank()) {
                 p.add(cb.equal(cb.lower(root.<String>get("species")), species.trim().toLowerCase(Locale.ROOT)));
             }
@@ -435,6 +448,7 @@ public class PetReportService {
 
     // ---------- Mapping ----------
 
+    // Entity -> response DTO. MODIFY: pass r.getReward() in the same position as in PetReportResponse.
     public PetReportResponse toResponse(PetReport r, User user) {
         return new PetReportResponse(r.getId(), r.getType(), r.getStatus(), r.getPetId(), r.getPetName(),
                 r.getSpecies(), r.getBreed(), r.getColor(), r.getSizeLabel(), r.getGender(), r.getApproxAgeYears(),

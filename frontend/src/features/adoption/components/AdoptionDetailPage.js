@@ -1,5 +1,6 @@
 // One pet that needs a home.
 // Feature: Pet Adoption.
+// FLOW: GET /api/adoption/listings/{id} -> page. The buttons send PATCH or DELETE; the answer is put back into the state.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -51,6 +52,7 @@ export default function AdoptionDetailPage() {
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
+  // MODIFY: the function of a new button copies this one: call api(...), then setListing(answer) or reload()
   async function withdraw() {
     if (!(await confirmAction('Withdraw this listing? Pending requests will be declined.'))) return;
     setActionError('');
@@ -127,6 +129,7 @@ export default function AdoptionDetailPage() {
           <dl className="grid grid-cols-2 gap-2 text-sm">
             <Fact label="Species" value={<><Emoji name={meta.icon} decorative /> {meta.label}</>} />
             <Fact label="Breed" value={l.breed || 'Unknown'} />
+            {/* MODIFY: show a new field:  <Fact label="Colour" value={l.color || 'Unknown'} /> */}
             <Fact label="Age" value={ageMonthsLabel(l.ageMonths)} />
             <Fact label="Gender" value={labelOf(GENDERS, l.gender) || 'Unknown'} />
             <Fact label="Size" value={labelOf(SIZES, l.size) || 'Not specified'} />
@@ -158,6 +161,8 @@ export default function AdoptionDetailPage() {
                   Withdraw
                 </button>
               )}
+              {/* MODIFY: new button for the poster. Outside this block everyone sees it:
+                  <button type="button" className="btn-outline" onClick={() => window.print()}>Print</button> */}
               <button type="button" className="btn-outline !text-danger-700" onClick={remove}>
                 Delete
               </button>
@@ -207,6 +212,7 @@ function Fact({ label, value }) {
   );
 }
 
+// Shown to people who can adopt: POST /api/adoption/listings/{id}/requests
 function RequestForm({ listing, onSent }) {
   const [message, setMessage] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -306,6 +312,7 @@ function MyRequest({ request, onChanged }) {
   );
 }
 
+// Shown to the poster: the list of requests with Accept and Decline
 function RequestInbox({ listing, onChanged }) {
   const [requests, setRequests] = useState(null);
   const [error, setError] = useState('');

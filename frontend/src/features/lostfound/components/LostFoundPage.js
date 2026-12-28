@@ -1,5 +1,7 @@
 // Search lost and found reports.
 // Feature: Lost and Found.
+// FLOW: tabs and filters -> GET /api/lost-found/reports?type=MISSING&page=0 -> PetReportController.search
+//       -> PetReportService.search -> cards. "My reports" uses /reports/mine.
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -60,6 +62,7 @@ export default function LostFoundBoardPage() {
         if (current !== requestId.current) return;
         setData({ items: mine, page: 0, totalPages: 1, totalElements: mine.length });
       } else {
+        // MODIFY: a new filter needs a useState above, a line here and an input below. Use the @RequestParam name of the controller.
         const params = {
           type: tab === 'ALL' ? '' : tab,
           q: query,
@@ -284,6 +287,7 @@ export default function LostFoundBoardPage() {
       {compare.length > 0 && (
         <div className="fixed inset-x-0 bottom-24 lg:bottom-4 z-30 flex justify-center px-4">
           <div className="flex items-center gap-2 rounded-full bg-white p-1.5 shadow-card ring-1 ring-black/10">
+            {/* The ids go to CompareReportsPage.js in the address */}
             <button type="button" onClick={() => setCompare([])} className="min-h-[44px] rounded-full px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">
               Clear
             </button>

@@ -1,5 +1,6 @@
 // Report a lost or found pet.
 // Feature: Lost and Found.
+// FLOW: PetReportForm without `initial` -> POST -> opens the new report. ?type=FOUND and ?petId= fill the form in advance.
 'use client';
 
 import { Suspense } from 'react';

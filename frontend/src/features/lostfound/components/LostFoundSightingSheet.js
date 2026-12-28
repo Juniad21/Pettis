@@ -1,5 +1,6 @@
 // Form for a person who saw the pet.
 // Feature: Lost and Found.
+// FLOW: submit -> onSend is send() in useFinder.js -> POST /api/public/lost-found/by-tag/{tagCode}/sighting.
 'use client';
 
 import { useRef, useState } from 'react';
@@ -10,6 +11,7 @@ import Emoji from '@/components/ui/Emoji';
 import Modal from '@/components/ui/Modal';
 
 const MAX_MESSAGE = 500;
+// MODIFY: a new input needs a key here, a line in onSend(...) below, the input in the JSX, and SightingRequest on the backend
 const EMPTY = { message: '', finderName: '', finderPhone: '', finderEmail: '', website: '' };
 
 /**

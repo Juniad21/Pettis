@@ -30,6 +30,8 @@ import org.springframework.stereotype.Service;
 public class QrCodeService {
 
     public static final int SIZE = 512;
+    // MODIFY: colours are 0xFF + the hex colour, e.g. 0xFF1B4332. Keep dark squares on a light background.
+    //   This only changes the PNG of the backend. For the QR on the website change QrCode.js and lib/qrCode.js.
     private static final int LABEL_HEIGHT = 104;
     private static final int BLACK = 0xFF000000;
     private static final int WHITE = 0xFFFFFFFF;
@@ -53,6 +55,7 @@ public class QrCodeService {
         return toPng(out);
     }
 
+    // ZXing turns the text (the address of the public pet page) into black and white squares.
     private static BufferedImage draw(String content, int size) {
         try {
             BitMatrix matrix = new QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size, Map.of(

@@ -8,6 +8,9 @@ import java.util.List;
 
 /** Vet directory and vet profile (Module 3, Tele-Vet). Never carries a vet's email or phone. */
 public final class VetDtos {
+    // MODIFY: a new profile field goes at the end of VetProfileRequest (save), VetProfileView (own form) and
+    //   VetPublicProfile (what owners see), for example:  , String clinicAddress
+    //   Then fill it in VetProfileService: update, toOwnView and publicProfile.
     private VetDtos() {}
 
     /** One card in the directory. userId is the vet's user id (used to request a consultation). */

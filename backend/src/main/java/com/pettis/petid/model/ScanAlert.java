@@ -19,6 +19,7 @@ public class ScanAlert {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Many scans belong to one pet (foreign key pet_id)
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "pet_id", nullable = false)
     private Pet pet;

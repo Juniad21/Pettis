@@ -1,5 +1,6 @@
 // The user's consultations.
 // Feature: Tele-Vet.
+// FLOW: GET /api/consultations?status=... -> ConsultationService.list. Owners see their questions, vets the ones sent to them.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';

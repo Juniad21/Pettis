@@ -1,5 +1,6 @@
 // Find a pet to adopt.
 // Feature: Pet Adoption.
+// FLOW: filters -> GET /api/adoption/listings?species=DOG&page=0 -> AdoptionController.browse -> AdoptionService -> cards.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -13,6 +14,7 @@ import Emoji from '@/components/ui/Emoji';
 import SafeImage from '@/components/ui/SafeImage';
 
 const PAGE_SIZE = 12;
+// MODIFY: a new filter needs its name here, an input below, and the same name as @RequestParam in AdoptionController.browse
 const EMPTY_FILTERS = { species: '', gender: '', petSize: '', city: '', q: '', maxAgeMonths: '', status: 'AVAILABLE' };
 
 export default function AdoptionBrowsePage() {
@@ -24,6 +26,7 @@ export default function AdoptionBrowsePage() {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
+  // Runs again each time a filter or the page number changes
   useEffect(() => {
     let cancelled = false;
     setLoading(true);

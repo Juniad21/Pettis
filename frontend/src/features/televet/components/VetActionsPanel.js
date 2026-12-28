@@ -1,5 +1,6 @@
 // Buttons for the vet: accept, decline or finish.
 // Feature: Tele-Vet.
+// FLOW: a button -> run('accept') -> PATCH /api/consultations/{id}/accept -> ConsultationService -> onChanged(new data).
 'use client';
 
 import { useState } from 'react';
@@ -20,6 +21,7 @@ export default function VetActionsPanel({ consultation, onChanged }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // One function for every vet button. `path` is the last part of the address.
   async function run(path, body) {
     setBusy(true);
     setError('');
@@ -76,6 +78,7 @@ export default function VetActionsPanel({ consultation, onChanged }) {
           <button type="button" className="btn-primary btn-lg" disabled={busy} onClick={() => run('accept')}>
             <Emoji name="check" size={22} decorative /> Accept this request
           </button>
+          {/* MODIFY: a new button only needs an endpoint:  onClick={() => run('my-action', { note: 'text' })} */}
           <button type="button" className="btn-outline" disabled={busy} onClick={() => setMode('decline')}>
             Decline
           </button>

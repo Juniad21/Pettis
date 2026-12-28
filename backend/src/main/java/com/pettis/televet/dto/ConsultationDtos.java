@@ -10,6 +10,8 @@ import java.util.List;
 public final class ConsultationDtos {
     private ConsultationDtos() {}
 
+    // ----- What the browser sends -----
+    // MODIFY: add a new field at the end, e.g.  , Boolean urgent      Then use req.urgent() in ConsultationService.
     public record CreateConsultationRequest(Long vetId, Long petId, String concern, Instant preferredTime) {}
 
     public record DeclineRequest(String vetNote) {}
@@ -22,6 +24,8 @@ public final class ConsultationDtos {
 
     public record SendMessageRequest(String body, String imageUrl) {}
 
+    // ----- What the browser gets back -----
+    // MODIFY: a new field also needs its value in toView, toMessage or list of ConsultationService, in the same order.
     public record PetBrief(Long id, String name, String species, String breed, Integer ageYears, String photoUrl) {}
 
     public record PersonBrief(Long id, String fullName) {}

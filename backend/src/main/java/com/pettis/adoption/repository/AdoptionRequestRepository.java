@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface AdoptionRequestRepository extends JpaRepository<AdoptionRequest, Long> {
 
+    // "join fetch" loads the listing and the people in the same SQL query
     @Query("select r from AdoptionRequest r join fetch r.listing l join fetch l.poster join fetch r.requester"
             + " where r.id = :id")
     Optional<AdoptionRequest> findDetail(@Param("id") Long id);
@@ -33,6 +34,7 @@ public interface AdoptionRequestRepository extends JpaRepository<AdoptionRequest
 
     Optional<AdoptionRequest> findByListingIdAndRequesterId(Long listingId, Long requesterId);
 
+    // MODIFY: a count or a search by one field needs only a name:  long countByListingId(Long listingId);
     long countByRequesterAndStatus(User requester, AdoptionRequestStatus status);
 
     /** Rows are [listingId, count]. */

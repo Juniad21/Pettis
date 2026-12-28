@@ -1,5 +1,8 @@
 // Chat between an owner and a vet.
 // Feature: Tele-Vet.
+// Patient communication.
+// FLOW: Send -> POST /api/consultations/{id}/messages -> ConsultationService.send -> table consultation_messages.
+//       The other person's browser asks for new messages every 5 seconds (GET .../messages?afterId=...).
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,6 +12,7 @@ import Emoji from '@/components/ui/Emoji';
 import DateTimeBadge from '@/components/ui/DateTimeBadge';
 import SafeImage from '@/components/ui/SafeImage';
 
+// MODIFY: how often to look for new messages, and the longest message (also in ConsultationService.send)
 const POLL_MS = 5000;
 const MAX_LEN = 1000;
 
@@ -30,6 +34,7 @@ export default function ConsultationChat({ consultationId, open }) {
   const listRef = useRef(null);
   const fileRef = useRef(null);
 
+  // Adds new messages to the list and skips the ones already shown
   const append = useCallback((incoming) => {
     if (!incoming.length) return;
     setMessages((list) => {
@@ -89,6 +94,7 @@ export default function ConsultationChat({ consultationId, open }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
+  // Sends one message, used by the text box and by the photo button
   async function send(body, imageUrl) {
     setSendError('');
     setSending(true);
@@ -114,6 +120,7 @@ export default function ConsultationChat({ consultationId, open }) {
     if (await send(body, null)) setText('');
   }
 
+  // Uploads the photo first, then sends its address as a message
   async function attach(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -225,6 +232,8 @@ export default function ConsultationChat({ consultationId, open }) {
               Send
             </button>
           </div>
+          {/* MODIFY: new button in the chat, for example a ready-made answer:
+              <button type="button" className="btn-outline" onClick={() => send('Thank you!')}>Say thank you</button> */}
           <div className="flex justify-between text-sm">
             <span className="text-danger-700">{sendError}</span>
             <span className="text-slate-600">

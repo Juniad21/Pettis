@@ -31,6 +31,8 @@ public interface PetReportRepository extends JpaRepository<PetReport, Long>, Jpa
     @Query("select r from PetReport r where r.reporter = :reporter order by r.createdAt desc, r.id desc")
     List<PetReport> findMine(@Param("reporter") User reporter);
 
+    // MODIFY: Spring builds the SQL from the name, so a new query is one line:
+    //   List<PetReport> findByReporterAndStatusOrderByCreatedAtDesc(User reporter, PetReportStatus status);
     long countByReporterAndStatus(User reporter, PetReportStatus status);
 
     /** QR link: reports of one pet with a type and status, newest first (one OPEN MISSING per pet). */

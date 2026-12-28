@@ -1,5 +1,6 @@
 // Scans and sightings of a lost pet.
 // Feature: Lost and Found.
+// FLOW: GET /api/lost-found/reports/{id}/activity -> LostFoundScanLinkService.activity -> scans and messages, newest first.
 'use client';
 
 import { useEffect, useState } from 'react';

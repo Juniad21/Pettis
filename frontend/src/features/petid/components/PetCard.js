@@ -1,5 +1,6 @@
 // One pet with its QR code and actions.
 // Feature: Smart Pet ID and scan alerts.
+// FLOW: DashboardPage.js gives the pet. The QR holds pet.publicUrl, so scanning it opens PublicPetPage.js.
 'use client';
 
 import { useState } from 'react';
@@ -19,6 +20,13 @@ export default function PetCard({ pet, onDelete }) {
   const link = pet.publicUrl; // the server knows which address a phone can open
   const subtitle = [pet.species, pet.breed, ageLabel(pet.ageYears)].filter(Boolean).join(', ');
 
+  // MODIFY: the function of a new button goes here, for example:
+  //   async function copyLink() {
+  //     await navigator.clipboard.writeText(link);
+  //     toast.success('Link copied');
+  //   }
+
+  // "Download QR": draws the PNG in the browser (lib/qrCode.js), no backend call
   async function download() {
     setSaving(true);
     try {
@@ -56,6 +64,7 @@ export default function PetCard({ pet, onDelete }) {
 
       <dl className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-2">
         <Fact label="Tag code">{pet.tagCode}</Fact>
+        {/* MODIFY: show a new field:  <Fact label="Colour">{pet.color}</Fact> */}
         <Fact label="Owner phone">{pet.ownerPhone}</Fact>
         <Fact label="Scanned">
           {pet.scanCount} {pet.scanCount === 1 ? 'time' : 'times'}
@@ -75,6 +84,8 @@ export default function PetCard({ pet, onDelete }) {
         <Button href={`/pets/${pet.id}/edit`} size="md" variant="secondary" icon="pencil">
           Edit
         </Button>
+        {/* MODIFY: new button. onClick runs a function, href opens a page:
+            <Button onClick={copyLink} size="md" variant="secondary" icon="link">Copy link</Button> */}
         <Button onClick={() => onDelete(pet)} size="md" variant="secondary" icon="trash" className="!text-danger-700 sm:ml-auto">
           Delete
         </Button>

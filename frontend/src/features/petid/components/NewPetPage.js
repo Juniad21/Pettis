@@ -1,5 +1,6 @@
 // Add a pet.
 // Feature: Smart Pet ID and scan alerts.
+// FLOW: PetForm without `initial` -> POST /api/pets -> back to the dashboard.
 'use client';
 
 import { useRouter } from 'next/navigation';

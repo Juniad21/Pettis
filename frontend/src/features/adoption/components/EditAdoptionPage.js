@@ -1,5 +1,6 @@
 // Edit a listing.
 // Feature: Pet Adoption.
+// FLOW: GET the listing -> AdoptionForm with `initial` -> PUT /api/adoption/listings/{id} -> back to the listing.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';

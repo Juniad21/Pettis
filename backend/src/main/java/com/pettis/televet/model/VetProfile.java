@@ -54,6 +54,10 @@ public class VetProfile {
     @Column(length = 120)
     private String languages;
 
+    // MODIFY: a new field is a new column, added by Hibernate at the next start. Keep it nullable for the old rows:
+    //   @Column(length = 200)
+    //   private String clinicAddress;
+    // Next: VetDtos -> VetProfileService (update, toOwnView, publicProfile) -> VetProfilePage.js -> VetDetailPage.js.
     @Column(nullable = false)
     private boolean available = true;
 

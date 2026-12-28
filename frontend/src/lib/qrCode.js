@@ -286,6 +286,7 @@ export async function downloadTagPng({ url, name, tagCode }) {
     } while (size > 20 && ctx.measureText(text).width > width - 80);
     ctx.fillText(text, width / 2, y);
   };
+  // MODIFY: text under the QR is line(text, weight, size, y). For a third line also make canvas.height bigger.
   line(name?.trim() || 'My pet', 800, 76, width + 40);
   line(tagCode, 500, 48, width + 122);
 

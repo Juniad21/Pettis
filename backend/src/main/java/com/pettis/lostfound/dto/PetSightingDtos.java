@@ -13,6 +13,8 @@ import java.time.LocalDate;
 public final class PetSightingDtos {
     private PetSightingDtos() {}
 
+    // MODIFY: a new field also goes in PetSighting, in validate and submitSighting of LostFoundScanLinkService, and in
+    //   LostFoundSightingSheet.js. The unit tests call new SightingRequest(...) too.
     /** "website" is a honeypot: hidden on the page, so a person leaves it empty. */
     public record SightingRequest(String message, String finderName, String finderPhone, String finderEmail,
                                   Double latitude, Double longitude, String locationText, String website) {}

@@ -1,5 +1,7 @@
 // Adoption listings and requests.
 // Feature: Pet Adoption.
+// FLOW: pages in features/adoption -> /api/adoption/** -> this controller -> AdoptionService -> repositories
+//       -> tables adoption_listings, adoption_requests.
 package com.pettis.adoption.controller;
 
 import com.pettis.adoption.dto.AdoptionDtos.*;
@@ -40,11 +42,13 @@ public class AdoptionController {
         return adoption.browse(species, gender, petSize, city, q, maxAgeMonths, status, page, size);
     }
 
+    // One listing for AdoptionDetailPage.js
     @GetMapping("/listings/{id}")
     public ListingView get(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return adoption.get(user, id);
     }
 
+    // AdoptionForm.js sends this. No @Valid here: AdoptionService.applyFields does the checks.
     @PostMapping("/listings")
     @ResponseStatus(HttpStatus.CREATED)
     public ListingView create(@AuthenticationPrincipal User user, @RequestBody ListingRequest req) {
@@ -57,6 +61,7 @@ public class AdoptionController {
         return adoption.update(user, id, req);
     }
 
+    // PATCH changes one thing only: here the status
     @PatchMapping("/listings/{id}/withdraw")
     public ListingView withdraw(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return adoption.withdraw(user, id);
@@ -68,17 +73,20 @@ public class AdoptionController {
         adoption.delete(user, id);
     }
 
+    // Uploads one picture and returns its address
     @PostMapping(value = "/photo", consumes = "multipart/form-data")
     public PhotoResponse photo(@AuthenticationPrincipal User user,
                                @RequestParam(value = "file", required = false) MultipartFile file) {
         return adoption.uploadPhoto(user, file);
     }
 
+    // MyAdoptionPage.js: my listings and the requests I sent
     @GetMapping("/mine")
     public MineResponse mine(@AuthenticationPrincipal User user) {
         return adoption.mine(user);
     }
 
+    // "Send request" of someone who wants to adopt
     @PostMapping("/listings/{id}/requests")
     @ResponseStatus(HttpStatus.CREATED)
     public RequestView sendRequest(@AuthenticationPrincipal User user, @PathVariable Long id,
@@ -91,6 +99,7 @@ public class AdoptionController {
         return adoption.listRequests(user, id);
     }
 
+    // Accept and Decline are for the poster, Cancel is for the person who asked
     @PatchMapping("/requests/{id}/accept")
     public RequestView accept(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return adoption.accept(user, id);
@@ -105,4 +114,10 @@ public class AdoptionController {
     public RequestView cancel(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return adoption.cancel(user, id);
     }
+
+    // MODIFY: a new endpoint copies one of the methods above, for example how many requests a listing has:
+    //   @GetMapping("/listings/{id}/request-count")
+    //   public long requestCount(@AuthenticationPrincipal User user, @PathVariable Long id) {
+    //       return adoption.requestCount(user, id);   // write this method in AdoptionService
+    //   }
 }

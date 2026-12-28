@@ -1,5 +1,8 @@
 // Form to list a pet for adoption.
 // Feature: Pet Adoption.
+// FLOW: input -> form state -> submit -> onSubmit (NewAdoptionPage.js: POST, EditAdoptionPage.js: PUT) -> AdoptionController
+//       -> AdoptionService -> table adoption_listings.
+// MODIFY: a new input has 4 places: fromListing (both objects), validate (if it has a rule), the payload in submit, the JSX.
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -21,6 +24,7 @@ function fromListing(l) {
       name: '',
       species: '',
       breed: '',
+      // MODIFY: 1a. empty value for a new listing:  color: '',
       ageMonths: '',
       gender: 'UNKNOWN',
       size: '',
@@ -39,6 +43,7 @@ function fromListing(l) {
     name: l.name || '',
     species: l.species || '',
     breed: l.breed || '',
+    // MODIFY: 1b. saved value when editing:  color: l.color || '',
     ageMonths: l.ageMonths ?? '',
     gender: l.gender || 'UNKNOWN',
     size: l.size || '',
@@ -73,6 +78,7 @@ export default function AdoptionForm({ initial, onSubmit, submitLabel, editing =
       .catch(() => setPets([]));
   }, []);
 
+  // set('name') is for inputs, pick('species') is for OptionCards
   const set = (key) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setForm((f) => ({ ...f, [key]: value }));
@@ -80,6 +86,7 @@ export default function AdoptionForm({ initial, onSubmit, submitLabel, editing =
 
   const pick = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
 
+  // Fills the form from one of the user's own pets
   function prefill(petId) {
     const pet = (pets || []).find((p) => String(p.id) === petId);
     if (!pet) {
@@ -102,6 +109,7 @@ export default function AdoptionForm({ initial, onSubmit, submitLabel, editing =
     });
   }
 
+  // Each photo is sent at once to /api/adoption/photo; only the addresses are kept in the form
   async function upload(e) {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -152,6 +160,7 @@ export default function AdoptionForm({ initial, onSubmit, submitLabel, editing =
     const d = form.description.trim();
     if (d.length < 20) errors.description = 'Describe the pet in at least 20 characters';
     if (d.length > 2000) errors.description = 'Description must be at most 2000 characters';
+    // MODIFY: 2. check before sending:  if (form.color.length > 40) errors.color = 'Colour is too long';
     if (!form.city.trim()) errors.city = 'City is required';
     if (form.ageMonths !== '' && (Number(form.ageMonths) < 0 || Number(form.ageMonths) > 600)) {
       errors.ageMonths = 'Age must be between 0 and 600 months';
@@ -172,6 +181,7 @@ export default function AdoptionForm({ initial, onSubmit, submitLabel, editing =
         name: form.name.trim(),
         species: form.species,
         breed: form.breed.trim() || null,
+        // MODIFY: 3. send it, same name as in ListingRequest:  color: form.color.trim() || null,
         ageMonths: form.ageMonths === '' ? null : Number(form.ageMonths),
         gender: form.gender || null,
         size: form.size || null,
@@ -222,6 +232,12 @@ export default function AdoptionForm({ initial, onSubmit, submitLabel, editing =
           <input id="a-name" className="input" maxLength={60} value={form.name} onChange={set('name')} />
           <FieldError errors={fe} name="name" />
         </div>
+        {/* MODIFY: 4. the input itself:
+            <div>
+              <label className="label" htmlFor="a-color">Colour (optional)</label>
+              <input id="a-color" className="input" maxLength={40} value={form.color} onChange={set('color')} />
+              <FieldError errors={fe} name="color" />
+            </div> */}
         <div className="sm:col-span-2">
           <OptionCards legend="What animal is it?" options={SPECIES} value={form.species} onChange={pick('species')} columns={5} compact error={fe.species} />
         </div>

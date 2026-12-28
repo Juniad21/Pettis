@@ -1,5 +1,6 @@
 // One report with matches and activity.
 // Feature: Lost and Found.
+// FLOW: three GET requests for one report: the report, the weather and the possible matches. The buttons below change it.
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -80,6 +81,7 @@ export default function PetReportPage() {
     };
   }, [id]);
 
+  // Close or reopen the report. MODIFY: the function of a new button copies this one: api(...), then setReport(answer).
   async function setResolved(resolved, extra = {}) {
     setBusy(true);
     setActionError('');
@@ -200,6 +202,7 @@ export default function PetReportPage() {
                 <Detail label="Breed" value={report.breed} />
                 <Detail label="Color" value={report.color} />
                 <Detail label="Size" value={sizeLabel(report.sizeLabel)} />
+                {/* MODIFY: show a new field:  <Detail label="Reward" value={report.reward} /> */}
                 <Detail label="Gender" value={genderLabel(report.gender)} />
                 <Detail
                   label="Approx. age"
@@ -242,6 +245,8 @@ export default function PetReportPage() {
                   >
                     {isMissing ? (resolved ? 'Reopen' : <><Emoji name="party" decorative /> Mark as found</>) : resolved ? 'Reopen report' : <><Emoji name="party" decorative /> Mark as reunited</>}
                   </button>
+                  {/* MODIFY: new button for the owner of the report:
+                      <button type="button" className="btn-outline" onClick={() => window.print()}>Print poster</button> */}
                   <Link href={`/lost-found/${report.id}/edit`} className="btn-outline">
                     Edit
                   </Link>

@@ -1,5 +1,6 @@
 // Listings and requests; only the lister can accept one.
 // Feature: Pet Adoption.
+// FLOW: AdoptionController -> a method here -> AdoptionListingRepository, AdoptionRequestRepository -> toView or toCard -> JSON.
 package com.pettis.adoption.service;
 
 import com.pettis.adoption.dto.AdoptionDtos.*;
@@ -60,6 +61,7 @@ public class AdoptionService {
 
     public static final String LISTING_NOT_FOUND = "Listing not found";
     public static final String REQUEST_NOT_FOUND = "Request not found";
+    // MODIFY: the limits. NewAdoptionPage.js also shows the 5 in its text.
     public static final int MAX_ACTIVE_LISTINGS = 5;
     public static final int MAX_PENDING_REQUESTS = 10;
     public static final int DEFAULT_SIZE = 12;
@@ -124,6 +126,7 @@ public class AdoptionService {
             throw new CareFieldException(problems);
         }
 
+        // Every filter the user chose adds one "and" to the SQL WHERE
         AdoptionListingStatus wanted = st == null ? AdoptionListingStatus.AVAILABLE : st;
         Specification<AdoptionListing> where = (root, cq, cb) -> cb.equal(root.get("status"), wanted);
         if (sp != null) {
@@ -149,6 +152,11 @@ public class AdoptionService {
                     cb.like(cb.lower(root.<String>get("breed")), like, '\\'),
                     cb.like(cb.lower(root.<String>get("description")), like, '\\')));
         }
+        // MODIFY: a new filter is one more block. Add the @RequestParam in the controller and the parameter above:
+        //   if (Boolean.TRUE.equals(vaccinated)) {
+        //       where = where.and((root, cq, cb) -> cb.isTrue(root.<Boolean>get("vaccinated")));
+        //   }
+        // MODIFY: the order of the list is the Sort below, e.g. Sort.Order.asc("name")
         Page<AdoptionListing> found = listings.findAll(where,
                 PageRequest.of(p, n, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         return new ListingPage(found.getContent().stream().map(AdoptionService::toCard).toList(), p, n,
@@ -173,6 +181,7 @@ public class AdoptionService {
         if (req == null) {
             throw ApiException.badRequest("Request body is required");
         }
+        // 1. New row with its poster, 2. check and copy the form, 3. check the limits, 4. save
         AdoptionListing l = new AdoptionListing();
         l.setPoster(user);
         applyFields(user, l, req);
@@ -276,6 +285,7 @@ public class AdoptionService {
 
     // ---------- requests ----------
 
+    // Checks first (own listing, message length, still open, not asked before), then save and notify the poster
     @Transactional
     public RequestView sendRequest(User user, Long listingId, SendRequest req) {
         AdoptionListing l = listings.findWithPoster(listingId)
@@ -330,6 +340,7 @@ public class AdoptionService {
         return requests.findForListing(l.getId()).stream().map(r -> toRequestView(r, user)).toList();
     }
 
+    // Request ACCEPTED, listing ADOPTED, the other waiting requests DECLINED, and everyone is told
     @Transactional
     public RequestView accept(User user, Long requestId) {
         AdoptionRequest r = loadRequestForPoster(user, requestId);
@@ -435,6 +446,11 @@ public class AdoptionService {
         if (reason != null && reason.length() > 300) {
             problems.put("reason", "Reason must be at most 300 characters");
         }
+        // MODIFY: validation of a new field. The key ("color") is the input name in AdoptionForm.js:
+        //   String color = VetProfileService.trim(req.color());
+        //   if (color != null && color.length() > 40) {
+        //       problems.put("color", "Colour must be at most 40 characters");
+        //   }
         List<String> photoUrls = new ArrayList<>();
         if (req.photoUrls() != null) {
             for (String u : req.photoUrls()) {
@@ -458,6 +474,7 @@ public class AdoptionService {
         if (!problems.isEmpty()) {
             throw new CareFieldException(problems);
         }
+        // Everything is fine: request DTO -> entity. MODIFY: add  l.setColor(color);
         l.setPetId(req.petId());
         l.setName(name);
         l.setSpecies(species);
@@ -531,6 +548,13 @@ public class AdoptionService {
         }
     }
 
+    // MODIFY: a new business method uses loadForPoster to check the owner, for example:
+    //   @Transactional(readOnly = true)
+    //   public long requestCount(User user, Long id) {
+    //       return requests.countByListingId(loadForPoster(user, id).getId());
+    //   }
+
+    // Entity -> response DTO. MODIFY: pass l.getColor() in the same position as in ListingView.
     private ListingView toView(AdoptionListing l, User viewer, AdoptionRequest mine) {
         boolean poster = isPoster(l, viewer);
         boolean phoneAllowed = poster || (mine != null && mine.getStatus() == AdoptionRequestStatus.ACCEPTED);

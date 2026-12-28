@@ -1,5 +1,6 @@
 // What a finder sees after scanning a tag, with no login.
 // Feature: Smart Pet ID and scan alerts.
+// FLOW: QR scan -> GET /api/public/pets/{tagCode} shows the pet -> POST .../scan saves the scan and alerts the owner.
 'use client';
 
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -74,6 +75,7 @@ function PublicPetContent() {
   if (!pet) return <Spinner full />;
 
   const animal = speciesEmoji(pet.species);
+  // MODIFY: a new fact is one line, e.g. ['Colour', pet.color]. The field must also be in PublicPetResponse (PetDtos.java).
   const facts = [
     ['Animal', pet.species],
     ['Breed', pet.breed],

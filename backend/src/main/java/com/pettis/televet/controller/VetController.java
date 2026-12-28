@@ -1,5 +1,6 @@
 // The vet directory and a vet's own profile.
 // Feature: Tele-Vet.
+// FLOW: VetsPage.js, VetDetailPage.js, VetProfilePage.js -> this controller -> VetProfileService -> table vet_profiles.
 package com.pettis.televet.controller;
 
 import com.pettis.auth.model.User;
@@ -29,11 +30,13 @@ public class VetController {
         return vets.directory(q, specialization, availableOnly, page, size);
     }
 
+    // One vet with the latest reviews (VetDetailPage.js)
     @GetMapping("/vets/{vetUserId}")
     public VetPublicProfile profile(@PathVariable Long vetUserId) {
         return vets.publicProfile(vetUserId);
     }
 
+    // The vet's own profile: GET fills the form of VetProfilePage.js, PUT saves it
     @GetMapping("/vet/profile")
     public VetProfileView myProfile(@AuthenticationPrincipal User user) {
         return vets.myProfile(user);

@@ -1,5 +1,7 @@
 // Compares a found pet's photo with lost reports, and lets the owner answer.
 // Feature: Lost and Found, Pet Face Match.
+// FLOW: photo -> TraitService (Gemini reads species, colours, pattern) -> MatchScoringService compares with the open lost
+//       reports -> best 5. "Notify the owner" -> table pet_match_candidates -> the owner confirms or dismisses.
 package com.pettis.lostfound.match;
 
 import com.pettis.auth.model.User;
@@ -53,6 +55,7 @@ public class PetMatchService {
     private static final Logger log = LoggerFactory.getLogger(PetMatchService.class);
 
     static final int MAX_POSTS = 200;
+    // MODIFY: how many matches are shown. The lowest score that counts is CUTOFF in MatchScoringService.
     static final int MAX_RESULTS = 5;
     static final int DEFAULT_PAGE_SIZE = 10;
     static final int MAX_PAGE_SIZE = 50;

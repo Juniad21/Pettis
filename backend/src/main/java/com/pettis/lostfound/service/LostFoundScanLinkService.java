@@ -1,5 +1,7 @@
 // Connects tag scans with lost reports.
 // Feature: Lost and Found.
+// FLOW: "I found this pet" on the QR page -> submitSighting -> table pet_sightings -> notification to the owner.
+//       The owner reads it in the Activity tab (activity) and closes the report (resolve).
 package com.pettis.lostfound.service;
 
 import com.pettis.auth.model.User;
@@ -162,6 +164,7 @@ public class LostFoundScanLinkService {
         Pet pet = findPet(tagCode);
         PetReport open = openMissingReport(pet).orElse(null);
 
+        // Save the message of the finder. MODIFY: a new value is one more setter here.
         PetSighting s = new PetSighting();
         s.setPetId(pet.getId());
         s.setReportId(open == null ? null : open.getId());
@@ -397,6 +400,7 @@ public class LostFoundScanLinkService {
         String email = blankToNull(cleanLine(req.finderEmail()));
         String location = blankToNull(cleanLine(req.locationText()));
 
+        // MODIFY: a new check is one more "if" with errors.put("inputName", "message")
         if (message == null || message.isBlank()) {
             errors.put("message", "Write a short message for the owner");
         } else if (message.length() > MAX_MESSAGE) {

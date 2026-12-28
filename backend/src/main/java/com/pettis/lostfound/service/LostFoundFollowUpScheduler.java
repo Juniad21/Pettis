@@ -78,6 +78,8 @@ public class LostFoundFollowUpScheduler {
         this.clock = clock;
     }
 
+    // MODIFY: the time is lostfound.followup.cron in application.properties (second minute hour day month weekday),
+    //   the number of quiet days is lostfound.followup.days.
     // ===== IMPORTANT: scheduled job, every day at 09:00 unless lostfound.followup.cron says otherwise =====
     @Scheduled(cron = "${lostfound.followup.cron:0 0 9 * * *}", zone = "${app.timezone:Asia/Dhaka}")
     public void sendDueFollowUps() {

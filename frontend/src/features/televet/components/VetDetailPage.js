@@ -1,5 +1,7 @@
 // One vet and the form to ask for a consultation.
 // Feature: Tele-Vet.
+// FLOW: GET /api/vets/{id} shows the vet. "Send my question" -> POST /api/consultations -> ConsultationService.create
+//       -> table consultations -> opens the new consultation.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -24,6 +26,7 @@ export default function VetProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  // MODIFY: a new input needs a key here, a line in the body of submit, and the input in the form below
   const [form, setForm] = useState({ petId: '', concern: '', preferredTime: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -77,6 +80,7 @@ export default function VetProfilePage() {
     }
     setSubmitting(true);
     try {
+      // The names in body must be the same as in CreateConsultationRequest (ConsultationDtos.java)
       const created = await api('/api/consultations', {
         method: 'POST',
         body: {
@@ -231,6 +235,11 @@ export default function VetProfilePage() {
                 />
                 <FieldError errors={fieldErrors} name="preferredTime" />
               </div>
+              {/* MODIFY: new input, for example a checkbox. Start with urgent: false, send urgent: form.urgent
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={form.urgent} onChange={(e) => setForm((f) => ({ ...f, urgent: e.target.checked }))} />
+                    This is urgent
+                  </label> */}
               <FieldError errors={fieldErrors} name="vetId" />
               {formError && !Object.keys(fieldErrors).length && (
                 <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700">{formError}</p>

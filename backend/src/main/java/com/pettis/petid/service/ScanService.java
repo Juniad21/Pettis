@@ -1,5 +1,6 @@
 // Saves a tag scan and tells the owner at once.
 // Feature: Smart Pet ID and scan alerts.
+// FLOW: PublicPetController (finder) and AlertController (owner) -> this service -> table scan_alerts and notifications.
 package com.pettis.petid.service;
 
 import com.pettis.auth.model.User;
@@ -79,6 +80,7 @@ public class ScanService {
         Pet pet = findByTag(tagCode);
         Instant now = Instant.now();
 
+        // 1. A second scan within a few seconds (app.scan.debounce-seconds) counts as the same scan
         Optional<ScanAlert> last = alerts.findFirstByPetOrderByScannedAtDesc(pet);
         if (last.isPresent()
                 && Duration.between(last.get().getScannedAt(), now).getSeconds() < props.scan().debounceSeconds()) {
@@ -86,12 +88,14 @@ public class ScanService {
             return new ScanResult(a.getScannedAt(), pet.isAlertsEnabled(), a.isNotified(), true);
         }
 
+        // 2. A new row for table scan_alerts
         ScanAlert alert = new ScanAlert();
         alert.setPet(pet);
         alert.setScannedAt(now);
         alert.setStatus(AlertStatus.NEW);
         alert.setUserAgent(userAgent == null ? null : userAgent.substring(0, Math.min(userAgent.length(), 300)));
 
+        // 3. Tell the owner, only when alerts are on for this pet. MODIFY: the alert text is the message below.
         boolean notified = false;
         if (pet.isAlertsEnabled()) {
             String message = pet.getName() + "'s Smart Pet ID (" + pet.getTagCode() + ") was just scanned on "
@@ -137,6 +141,7 @@ public class ScanService {
         return toResponse(alerts.save(alert));
     }
 
+    // The four numbers on the dashboard. MODIFY: a new number goes here, in DashboardSummary and in a StatCard of DashboardPage.js.
     @Transactional(readOnly = true)
     public DashboardSummary summary(User owner) {
         ZonedDateTime monthStart = ZonedDateTime.now(ZoneId.of(props.timezone()))

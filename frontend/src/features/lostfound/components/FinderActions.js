@@ -1,5 +1,6 @@
 // Call, text and share-location buttons for a finder.
 // Feature: Lost and Found.
+// Shown on PublicPetPage.js. What the buttons do is in useFinder.js.
 import Emoji from '@/components/ui/Emoji';
 import { finderMessage, smsLink, telLink, whatsAppLink } from '@/features/lostfound/utils/lostFoundLinks';
 
@@ -47,6 +48,7 @@ export default function FinderActions({ petName, ownerPhone, finder, preview }) 
           <IconBox name={location === 'shared' ? 'check' : 'pin'} />
           {location === 'asking' ? 'Getting your location' : location === 'shared' ? 'Location sent' : 'Send my location'}
         </button>
+        {/* MODIFY: a new big button copies this one with another colour, icon and onClick */}
         <button type="button" onClick={() => finder.openSheet()} className={`${BIG} bg-violet-700 hover:bg-violet-800`}>
           <IconBox name="paw" />I found this pet
         </button>

@@ -1,5 +1,6 @@
 // Home page of a vet.
 // Feature: Tele-Vet.
+// FLOW: three GET requests (own profile, new requests, active chats) -> cards and lists. Each row opens the consultation.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';

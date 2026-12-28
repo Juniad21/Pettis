@@ -1,5 +1,6 @@
 // Scan alerts, dashboard numbers and the test push.
 // Feature: Smart Pet ID and scan alerts.
+// FLOW: DashboardPage.js (every 10 seconds) and ScanAlertsPanel.js -> this controller -> ScanService -> table scan_alerts.
 package com.pettis.petid.controller;
 
 import com.pettis.auth.model.User;
@@ -26,6 +27,7 @@ public class AlertController {
         return scans.recent(user, limit);
     }
 
+    // The "Mark as seen" and "Resolve" buttons. Body: {"status": "SEEN"}.
     @PatchMapping("/alerts/{id}/status")
     public AlertResponse updateStatus(@AuthenticationPrincipal User user, @PathVariable Long id,
                                       @Valid @RequestBody StatusRequest req) {

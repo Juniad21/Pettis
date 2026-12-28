@@ -29,6 +29,7 @@ public class AdoptionRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // One listing has many requests (foreign key listing_id)
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "listing_id", nullable = false)
     @OnDelete(action = OnDeleteAction.CASCADE)

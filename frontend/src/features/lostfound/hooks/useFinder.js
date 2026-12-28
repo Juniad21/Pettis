@@ -1,5 +1,7 @@
 // Loads the lost status and sends a finder's message or place.
 // Feature: Lost and Found.
+// FLOW: PublicPetPage.js uses this hook -> LostFoundPublicController (is it missing, send a message)
+//       and PublicPetController (add the place to the scan).
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';

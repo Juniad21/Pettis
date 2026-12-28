@@ -11,6 +11,7 @@ import java.time.Instant;
 public final class AlertDtos {
     private AlertDtos() {}
 
+    // One row of "Recent scans". MODIFY: a new field also needs its value in ScanService.toResponse, in the same order.
     public record AlertResponse(Long id, Long petId, String petName, String petPhotoUrl, Instant scannedAt,
                                 Double latitude, Double longitude, AlertStatus status, boolean notified) {}
 

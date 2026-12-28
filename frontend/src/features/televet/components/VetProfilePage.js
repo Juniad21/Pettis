@@ -1,5 +1,7 @@
 // A vet's own profile.
 // Feature: Tele-Vet.
+// FLOW: GET /api/vet/profile fills the form -> save -> PUT /api/vet/profile -> VetProfileService.update -> table vet_profiles.
+// MODIFY: a new input has 3 places: EMPTY, toForm and a <Field> in the form. payload already sends the whole form.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -187,6 +189,10 @@ export default function VetOwnProfilePage() {
           <Field label="Consultation fee (৳, display only)" errors={fieldErrors} name="consultationFee" hint="Pettis takes no payments.">
             <input id="consultationFee" type="number" min={0} step="0.01" className="input" value={form.consultationFee} onChange={set('consultationFee')} />
           </Field>
+          {/* MODIFY: new input, copy this:
+              <Field label="Clinic address" errors={fieldErrors} name="clinicAddress">
+                <input id="clinicAddress" className="input" maxLength={200} value={form.clinicAddress} onChange={set('clinicAddress')} />
+              </Field> */}
           <Field label="Languages" errors={fieldErrors} name="languages">
             <input id="languages" className="input" maxLength={120} value={form.languages} onChange={set('languages')} placeholder="Bangla, English" />
           </Field>

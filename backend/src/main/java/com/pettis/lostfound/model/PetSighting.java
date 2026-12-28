@@ -13,6 +13,7 @@ import lombok.Setter;
  * petId and reportId are plain columns (no foreign keys), like PetReport.petId, so deleting a pet or a report
  * never fails because of a sighting. The finder's IP is never stored: only a salted SHA-256 used for rate limiting.
  */
+// Written by a finder without login, read by the owner in the Activity tab
 @Entity
 @Table(name = "pet_sightings", indexes = {
         @Index(name = "idx_pet_sightings_pet_created", columnList = "pet_id, created_at"),

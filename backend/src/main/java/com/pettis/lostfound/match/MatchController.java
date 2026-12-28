@@ -1,5 +1,7 @@
 // Photo search for a found pet, and the owner's answers.
 // Feature: Lost and Found, Pet Face Match.
+// FLOW: PhotoMatchPage.js (finder), MyPhotoMatchesPage.js (owner) -> this controller -> PetMatchService
+//       -> tables pet_trait_profiles, pet_match_candidates.
 package com.pettis.lostfound.match;
 
 import com.pettis.auth.model.User;
@@ -52,6 +54,7 @@ public class MatchController {
         return matches.mine(user, post == null ? null : post.longValue(), whole(page, "page"), whole(size, "size"));
     }
 
+    // The owner's answer: confirm opens a chat with the finder, dismiss only closes the match
     @PatchMapping("/candidates/{id}/confirm")
     public CandidateAnswer confirm(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return matches.confirm(user, id);

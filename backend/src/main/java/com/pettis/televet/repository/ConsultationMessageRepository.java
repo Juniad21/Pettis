@@ -31,4 +31,6 @@ public interface ConsultationMessageRepository extends JpaRepository<Consultatio
             + " else coalesce(c.vetLastReadId, 0L) end)"
             + " group by c.id")
     List<Object[]> countUnread(@Param("ids") Collection<Long> consultationIds, @Param("me") Long viewerId);
+
+    // MODIFY: for example, how many messages a consultation has:  long countByConsultationId(Long consultationId);
 }

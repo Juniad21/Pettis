@@ -26,6 +26,7 @@ public class ConsultationMessage {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // One consultation has many messages (foreign key consultation_id)
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "consultation_id", nullable = false)
     @OnDelete(action = OnDeleteAction.CASCADE)

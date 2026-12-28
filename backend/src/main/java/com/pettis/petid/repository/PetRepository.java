@@ -12,8 +12,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface PetRepository extends JpaRepository<Pet, Long> {
 
+    // Spring builds the SQL from the method name. save, delete and findById come from JpaRepository.
     List<Pet> findByOwnerOrderByCreatedAtDesc(User owner);
 
+    // Empty for someone else's pet, so the service answers 404.
     Optional<Pet> findByIdAndOwner(Long id, User owner);
 
     @Query("select p from Pet p join fetch p.owner where p.tagCode = :tagCode")
@@ -24,4 +26,7 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
     long countByOwner(User owner);
 
     long countByOwnerAndAlertsEnabledTrue(User owner);
+
+    // MODIFY: a new query is one line. For longer ones use @Query with class and field names, not table names.
+    //   List<Pet> findByOwnerAndSpeciesIgnoreCase(User owner, String species);
 }

@@ -1,5 +1,6 @@
 // List a pet for adoption.
 // Feature: Pet Adoption.
+// FLOW: AdoptionForm gives the payload -> POST /api/adoption/listings -> opens the new listing.
 'use client';
 
 import { useRouter } from 'next/navigation';

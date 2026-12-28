@@ -1,5 +1,6 @@
 // The pets of an owner with their QR tags, and who scanned them.
 // Feature: Smart Pet ID and scan alerts.
+// FLOW: load() -> GET /api/pets, /api/alerts, /api/dashboard/summary -> PetController, AlertController -> state -> cards.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -30,6 +31,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // Three requests at the same time; the page shows when all are back
   const load = useCallback(async () => {
     try {
       const [p, a, s] = await Promise.all([
@@ -55,6 +57,7 @@ export default function DashboardPage() {
     return () => clearInterval(id);
   }, [load]);
 
+  // Given to PetCard as onDelete. MODIFY: a new action on a pet is a function like this, passed to PetCard as a prop.
   async function handleDelete(pet) {
     const sure = await confirmAction({
       title: `Delete ${pet.name}'s Smart Pet ID?`,
@@ -71,6 +74,7 @@ export default function DashboardPage() {
     }
   }
 
+  // Given to ScanAlertsPanel as onStatus
   async function handleStatus(alert, status) {
     setAlerts((list) => list.map((a) => (a.id === alert.id ? { ...a, status } : a))); // show it straight away
     try {

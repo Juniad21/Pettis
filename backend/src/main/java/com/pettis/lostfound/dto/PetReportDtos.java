@@ -25,6 +25,11 @@ import java.util.List;
 public final class PetReportDtos {
     private PetReportDtos() {}
 
+    // What PetReportForm.js sends. The annotations are the validation; the message is shown under the input.
+    // MODIFY: add a new field at the end, for example:
+    //   , @Min(value = 0, message = "Reward cannot be negative") Integer reward
+    //   The unit tests also call new PetReportRequest(...) in 3 places: add a null there, or start without the tests
+    //   (mvn spring-boot:run "-Dmaven.test.skip=true").
     public record PetReportRequest(
             @NotNull(message = "Choose Missing or Found") PetReportType type,
             Long petId,
@@ -59,6 +64,7 @@ public final class PetReportDtos {
             @Email(message = "Enter a valid email address")
                     @Size(max = 150, message = "Email must be at most 150 characters") String contactEmail) {}
 
+    // MODIFY: a new field also needs its value in PetReportService.toResponse, in the same order. toSummary is for the list.
     /** Full report for the detail page. Contact fields are only served to logged-in users. */
     public record PetReportResponse(
             Long id, PetReportType type, PetReportStatus status, Long petId, String petName, String species,

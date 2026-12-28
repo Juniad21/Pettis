@@ -1,5 +1,6 @@
 // One report in the list.
 // Feature: Lost and Found.
+// One card on LostFoundPage.js. The data is PetReportSummary (PetReportDtos.java), which has fewer fields than the detail page.
 'use client';
 
 import Link from 'next/link';

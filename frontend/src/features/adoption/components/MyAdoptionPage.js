@@ -1,5 +1,6 @@
 // The user's listings and requests.
 // Feature: Pet Adoption.
+// FLOW: GET /api/adoption/mine -> { listings, sentRequests } from AdoptionService.mine.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -38,6 +39,7 @@ export default function MyAdoptionPage() {
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
+  // Used by Withdraw and Cancel. MODIFY: a new button can call run('/api/...', 'Are you sure?') for any PATCH endpoint.
   async function run(path, confirmText) {
     if (!(await confirmAction(confirmText))) return;
     setActionError('');

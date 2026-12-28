@@ -1,5 +1,6 @@
 // Find a vet.
 // Feature: Tele-Vet.
+// FLOW: search form -> GET /api/vets?q=... -> VetController.directory -> VetProfileService -> table vet_profiles -> cards.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -29,6 +30,7 @@ export default function VetDirectoryPage() {
     const params = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) });
     if (applied.q) params.set('q', applied.q);
     if (applied.specialization) params.set('specialization', applied.specialization);
+    // MODIFY: a new filter is one more params.set(...), with the same name as @RequestParam in VetController.directory
     if (applied.availableOnly) params.set('availableOnly', 'true');
     api(`/api/vets?${params}`)
       .then((res) => {

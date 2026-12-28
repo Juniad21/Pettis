@@ -69,6 +69,9 @@ public class Consultation {
     @Column(length = 500)
     private String meetingLink;
 
+    // MODIFY: a new field is a new column, added by Hibernate at the next start. Keep it nullable for the old rows:
+    //   private Boolean urgent;
+    // Next: ConsultationDtos -> ConsultationService (create, toView) -> VetDetailPage.js -> ConsultationDetailPage.js.
     /** Last chat message id each side has seen, for the unread count. */
     private Long ownerLastReadId;
 

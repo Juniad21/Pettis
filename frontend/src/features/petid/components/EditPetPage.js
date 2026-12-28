@@ -1,5 +1,6 @@
 // Edit a pet.
 // Feature: Smart Pet ID and scan alerts.
+// FLOW: GET /api/pets/{id} -> PetForm with `initial` -> PUT -> back to the dashboard.
 'use client';
 
 import { useEffect, useState } from 'react';

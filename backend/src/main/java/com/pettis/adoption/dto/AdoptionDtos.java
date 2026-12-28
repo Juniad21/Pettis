@@ -7,6 +7,8 @@ import java.util.List;
 
 /** Pet Adoption (Module 3). Bodies are checked field by field in AdoptionService. */
 public final class AdoptionDtos {
+    // MODIFY: a new field goes at the end of ListingRequest (what we receive) and ListingView (what we send back),
+    //   for example:  , String color      Then fill it in AdoptionService: applyFields and toView.
     private AdoptionDtos() {}
 
     /**
@@ -18,6 +20,7 @@ public final class AdoptionDtos {
                                  String description, String city, String area, String reason,
                                  List<String> photoUrls, String status) {}
 
+    // The small card in lists. Filled in AdoptionService.toCard.
     public record ListingCard(Long id, String name, String species, String breed, Integer ageMonths,
                               String gender, String size, String city, String area, String status,
                               String firstPhotoUrl, Instant createdAt) {}

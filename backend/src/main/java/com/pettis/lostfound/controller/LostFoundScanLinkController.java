@@ -1,5 +1,6 @@
 // Connects tag scans and lost reports for the owner.
 // Feature: Lost and Found.
+// FLOW: LostFoundActivityTab.js, LostFoundPetStatus.js, PetLostStatusPage.js -> this controller -> LostFoundScanLinkService.
 package com.pettis.lostfound.controller;
 
 import com.pettis.auth.model.User;

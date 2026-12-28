@@ -25,4 +25,6 @@ public interface VetProfileRepository extends JpaRepository<VetProfile, Long>, J
     @Override
     @EntityGraph(attributePaths = "user")
     Page<VetProfile> findAll(Specification<VetProfile> spec, Pageable pageable);
+
+    // MODIFY: a simple query needs only a name:  long countByAvailableTrue();
 }

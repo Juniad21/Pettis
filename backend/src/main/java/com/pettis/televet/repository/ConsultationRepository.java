@@ -17,6 +17,7 @@ import org.springframework.data.repository.query.Param;
 /** Separate queries per filter instead of "(:x is null or ...)", which PostgreSQL cannot type when x is null. */
 public interface ConsultationRepository extends JpaRepository<Consultation, Long> {
 
+    // "join fetch" loads the pet, the owner and the vet in the same SQL query
     @Query("select c from Consultation c join fetch c.pet join fetch c.owner join fetch c.vet where c.id = :id")
     Optional<Consultation> findDetail(@Param("id") Long id);
 
@@ -53,6 +54,7 @@ public interface ConsultationRepository extends JpaRepository<Consultation, Long
     @Query("update Consultation c set c.vetLastReadId = :mid where c.id = :id")
     int setVetLastRead(@Param("id") Long id, @Param("mid") Long messageId);
 
+    // MODIFY: a simple query needs only a name, e.g.  long countByVetAndOwner(User vet, User owner);
     long countByVetAndStatus(User vet, ConsultationStatus status);
 
     long countByOwnerAndStatus(User owner, ConsultationStatus status);

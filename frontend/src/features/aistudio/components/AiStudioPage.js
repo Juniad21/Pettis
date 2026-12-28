@@ -12,7 +12,7 @@ import Button from '@/components/ui/Button';
 import Emoji from '@/components/ui/Emoji';
 import OptionCards from '@/components/ui/OptionCards';
 import PhotoPicker from '@/components/ui/PhotoPicker';
-import { speciesEmoji } from '@/lib/media';
+import { mediaUrl, speciesEmoji } from '@/lib/media';
 import DateTimeBadge from '@/components/ui/DateTimeBadge';
 import SafeImage from '@/components/ui/SafeImage';
 
@@ -28,8 +28,9 @@ function waitText(seconds) {
 }
 
 async function download(img) {
+  const src = mediaUrl(img.resultUrl); // the saved link can hold an old tunnel address
   try {
-    const res = await fetch(img.resultUrl);
+    const res = await fetch(src);
     if (!res.ok) throw new Error('fetch failed');
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -42,7 +43,7 @@ async function download(img) {
     a.remove();
     URL.revokeObjectURL(url);
   } catch {
-    window.open(img.resultUrl, '_blank', 'noopener');
+    window.open(src, '_blank', 'noopener');
   }
 }
 

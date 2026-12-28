@@ -11,6 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+// One object is one row of the table pets. Lombok (@Getter, @Setter) writes getName(), setName() and the rest.
 @Entity
 @Table(name = "pets")
 @Getter
@@ -53,6 +54,11 @@ public class Pet {
     @Column(nullable = false)
     private boolean alertsEnabled = true;
 
+    // MODIFY: a new field is a new column. Hibernate adds it at the next start (ddl-auto=update), no SQL file needed.
+    //   @Column(length = 40)
+    //   private String color;
+    // Leave out nullable = false: the column cannot be added while old rows have no value for it.
+    // Next: PetDtos -> PetService (apply, toResponse) -> PetForm.js -> PetCard.js.
     /** Short unique code printed on the tag and used in the public URL, e.g. PET-7K2MNG. */
     @Column(nullable = false, unique = true, length = 20)
     private String tagCode;

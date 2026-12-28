@@ -1,5 +1,7 @@
 // Asks why a report is being closed.
 // Feature: Lost and Found.
+// FLOW: onConfirm is markFound in ReportDetailPage.js -> PATCH /api/lost-found/reports/{id}/resolved.
+// MODIFY: the reasons are RESOLVED_REASON_OPTIONS in lostFoundFormat.js and LostFoundResolvedReason.java.
 'use client';
 
 import { useState } from 'react';

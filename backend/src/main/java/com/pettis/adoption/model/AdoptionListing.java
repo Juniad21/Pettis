@@ -78,6 +78,10 @@ public class AdoptionListing {
     @Column(length = 120)
     private String area;
 
+    // MODIFY: a new field is a new column, added by Hibernate at the next start. Keep it nullable for the old rows:
+    //   @Column(length = 40)
+    //   private String color;
+    // Next: AdoptionDtos -> AdoptionService (applyFields, toView) -> AdoptionForm.js -> AdoptionDetailPage.js.
     @Column(length = 300)
     private String reason;
 

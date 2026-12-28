@@ -1,5 +1,7 @@
 // Found a pet: compare one photo with the pets reported lost.
 // Feature: Lost and Found.
+// FLOW: photo and details -> POST /api/lost-found/match (FormData) -> PetMatchService.match -> cards with a score.
+//       "Notify the owner" -> POST /api/lost-found/match/{lostPostId}/notify.
 'use client';
 
 import { useEffect, useState } from 'react';

@@ -56,6 +56,7 @@ export default function ScanAlertsPanel({ alerts, onStatus }) {
                       Mark as seen
                     </button>
                   )}
+                  {/* MODIFY: a new status button copies the one above. onStatus is handleStatus in DashboardPage.js. */}
                   {a.status !== 'RESOLVED' && (
                     <button type="button" onClick={() => onStatus(a, 'RESOLVED')} className="btn-outline">
                       Resolve

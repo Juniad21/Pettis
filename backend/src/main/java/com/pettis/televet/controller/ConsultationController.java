@@ -1,5 +1,7 @@
 // Ask a vet, chat and rate the consultation.
 // Feature: Tele-Vet.
+// FLOW: pages in features/televet -> /api/consultations/** -> this controller -> ConsultationService -> repositories
+//       -> tables consultations, consultation_messages, consultation_ratings.
 package com.pettis.televet.controller;
 
 import com.pettis.auth.model.User;
@@ -27,6 +29,7 @@ public class ConsultationController {
         this.consultations = consultations;
     }
 
+    // The owner sends the "Ask this vet" form of VetDetailPage.js
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ConsultationView create(@AuthenticationPrincipal User user, @RequestBody CreateConsultationRequest req) {
@@ -59,6 +62,7 @@ public class ConsultationController {
         return consultations.rate(user, id, req);
     }
 
+    // Accept, decline, complete and meeting-link are the buttons of the vet (VetActionsPanel.js)
     @PatchMapping("/{id}/accept")
     public ConsultationView accept(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return consultations.accept(user, id);
@@ -95,6 +99,7 @@ public class ConsultationController {
         return consultations.messages(user, id, afterId);
     }
 
+    // Patient communication: saves one chat message (ConsultationChat.js)
     @PostMapping("/{id}/messages")
     @ResponseStatus(HttpStatus.CREATED)
     public MessageView send(@AuthenticationPrincipal User user, @PathVariable Long id,
@@ -102,14 +107,22 @@ public class ConsultationController {
         return consultations.send(user, id, req);
     }
 
+    // Uploads a chat photo and returns its address. The browser then sends that address as a message.
     @PostMapping(value = "/{id}/photo", consumes = "multipart/form-data")
     public PhotoResponse photo(@AuthenticationPrincipal User user, @PathVariable Long id,
                                @RequestParam(value = "file", required = false) MultipartFile file) {
         return consultations.uploadPhoto(user, id, file);
     }
 
+    // The chat was opened: the "new" badge goes away
     @PatchMapping("/{id}/read")
     public ReadResult read(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return consultations.markRead(user, id);
     }
+
+    // MODIFY: a new action copies accept: one method here and one in ConsultationService.
+    //   @PatchMapping("/{id}/reopen")
+    //   public ConsultationView reopen(@AuthenticationPrincipal User user, @PathVariable Long id) {
+    //       return consultations.reopen(user, id);
+    //   }
 }

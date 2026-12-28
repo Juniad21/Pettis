@@ -1,5 +1,6 @@
 // Photos from finders that could be the user's lost pet.
 // Feature: Lost and Found.
+// FLOW: GET /api/lost-found/match/mine -> list. The two answers -> PATCH .../candidates/{id}/confirm or dismiss.
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';

@@ -1,5 +1,8 @@
 // Form to add or edit a pet.
 // Feature: Smart Pet ID and scan alerts.
+// FLOW: input -> form state -> handleSubmit -> POST or PUT /api/pets -> PetController -> PetService -> table pets -> onSaved.
+// MODIFY: a new input needs a key in useState and a <Field> in the JSX. handleSubmit already sends the whole form.
+//         PetRequest (PetDtos.java) must have the same name, otherwise the backend ignores the value without an error.
 'use client';
 
 import { useState } from 'react';
@@ -23,6 +26,7 @@ const SPECIES = ['Dog', 'Cat', 'Bird', 'Rabbit', 'Other'].map((s) => ({ value: s
 export default function PetForm({ initial, defaultOwnerName, onSaved }) {
   const [form, setForm] = useState({
     name: initial?.name || '',
+    // MODIFY: new input, first step:  color: initial?.color || '',
     species: initial?.species || 'Dog',
     breed: initial?.breed || '',
     ageYears: initial?.ageYears ?? '',
@@ -38,8 +42,10 @@ export default function PetForm({ initial, defaultOwnerName, onSaved }) {
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
+  // set('name') gives the onChange handler of the input "name"
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
+  // The photo is sent on its own first. We keep the address we get back and save it with the form.
   async function uploadFile(file) {
     setPhotoError('');
     setUploading(true);
@@ -55,6 +61,7 @@ export default function PetForm({ initial, defaultOwnerName, onSaved }) {
     }
   }
 
+  // With `initial` we edit (PUT), without it we create (POST). fieldErrors from the backend go under the inputs.
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
@@ -118,6 +125,10 @@ export default function PetForm({ initial, defaultOwnerName, onSaved }) {
           <Field label="Breed" error={fieldErrors.breed}>
             <input className="input" value={form.breed} onChange={set('breed')} placeholder="Beagle" maxLength={60} />
           </Field>
+          {/* MODIFY: new input, second step. Copy this without the comment signs:
+              <Field label="Colour" error={fieldErrors.color}>
+                <input className="input" value={form.color} onChange={set('color')} maxLength={40} />
+              </Field> */}
           <Field label="Owner name" required error={fieldErrors.ownerName}>
             <input className="input" value={form.ownerName} onChange={set('ownerName')} autoComplete="name" maxLength={100} />
           </Field>

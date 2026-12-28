@@ -31,4 +31,6 @@ public interface AdoptionListingRepository extends JpaRepository<AdoptionListing
     long countByPosterAndStatusIn(User poster, Collection<AdoptionListingStatus> statuses);
 
     List<AdoptionListing> findByPosterOrderByCreatedAtDesc(User poster);
+
+    // MODIFY: a simple query needs only a name:  List<AdoptionListing> findByCityIgnoreCase(String city);
 }

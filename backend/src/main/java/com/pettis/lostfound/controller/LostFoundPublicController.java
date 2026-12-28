@@ -1,5 +1,7 @@
 // Lost and found for a finder who scanned a tag, with no login.
 // Feature: Lost and Found.
+// FLOW: QR page of a missing pet -> useFinder.js -> this controller -> LostFoundScanLinkService -> table pet_sightings
+//       -> the owner gets a notification.
 package com.pettis.lostfound.controller;
 
 import com.pettis.lostfound.dto.PetSightingDtos.SightingAccepted;
